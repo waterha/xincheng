@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
   FileText,
   History,
   LibraryBig,
+  LockKeyhole,
 } from "lucide-react";
 import {
   type Book,
@@ -28,9 +29,11 @@ import {
   snapshot,
   checks,
   steps,
+  workflow,
+  planned,
+  described,
   genres,
   chapter,
-  arc,
   volume,
   item,
   current,
@@ -44,6 +47,7 @@ import {
   backup,
   manuscript,
 } from "./model";
+import { Planning } from "./Planning";
 import { Assistant, type Request } from "./Assistant";
 import { Cover, Dialog } from "./ui";
 type Props = {
@@ -73,7 +77,8 @@ export function Studio({
   const { v, a, c } = current(b),
     all = chapters(b),
     idx = all.indexOf(c),
-    s = b.step,
+    { limit, hint } = workflow(b),
+    s = Math.min(limit, b.step),
     indices = new Map(all.map((ch, i) => [ch, i]));
   const vi = b.volumes.indexOf(v),
     ai = v?.arcs.indexOf(a);
@@ -90,12 +95,32 @@ export function Studio({
     save();
   }
   function go(i: number) {
+    if (i > limit) return;
+    if (i === 2 && s < 2) {
+      const first = b.volumes.find((x) => !planned(x)) ?? b.volumes[0];
+      choose(
+        first,
+        first.arcs.find((y) => !described(y)),
+      );
+    }
+    if (i === 3 && s < 3 && !all.length) choose(b.volumes[0]);
     b.step = i;
     setFocus(false);
     setReading(false);
     save();
     window.scrollTo(0, 0);
   }
+  const nextButton = s < 4 && (
+    <button
+      className="primary"
+      disabled={s >= limit}
+      title={s >= limit ? hint : undefined}
+      onClick={() => go(s + 1)}
+    >
+      下一步 · {steps[s + 1]}
+      <ArrowRight />
+    </button>
+  );
   function choose(v: Volume, a?: Arc, c?: Chapter) {
     b.volume = v.id;
     b.arc = a?.id || "";
@@ -103,10 +128,12 @@ export function Studio({
     save();
   }
   function write(v: Volume, a: Arc, c?: Chapter) {
+    if (limit < 3) return;
     choose(v, a, c);
     go(3);
   }
   function addChapter(v: Volume, a: Arc) {
+    if (limit < 3) return;
     const next = chapter();
     a.chapters.push(next);
     write(v, a, next);
@@ -161,26 +188,22 @@ export function Studio({
   }
   function editList<T extends Item>(
     items: T[],
-    unit: string,
+    unit: "卷" | "角色",
     create: () => T,
     hint: string,
-    after?: (x: T) => ReactNode,
   ) {
     const role = unit === "角色";
     return (
       <>
         <div className="row between">
           <h3>
-            {role ? "角色档案" : unit === "卷" ? "分卷大纲" : "篇目规划"} ·{" "}
-            {items.length}
+            {role ? "角色档案" : "分卷大纲"} · {items.length}
           </h3>
           <button
             className="outline"
             onClick={() => {
               const x = create();
               items.push(x);
-              if (unit === "卷") choose(x as unknown as Volume);
-              if (unit === "篇") choose(v, x as unknown as Arc);
               update();
               requestAnimationFrame(() =>
                 document.getElementById(x.id)?.focus(),
@@ -188,7 +211,7 @@ export function Studio({
             }}
           >
             <Plus />
-            {role ? "添加角色" : unit === "卷" ? "新建分卷" : "新建篇目"}
+            {role ? "添加角色" : "新建分卷"}
           </button>
         </div>
         {items.map((x, i) => (
@@ -208,13 +231,7 @@ export function Studio({
               />
               {actions(items, x, i)}
             </div>
-            {text(
-              x,
-              "summary",
-              role ? "角色小传" : unit === "卷" ? "本卷走向" : "本篇走向",
-              hint,
-            )}
-            {after?.(x)}
+            {text(x, "summary", role ? "角色小传" : "本卷走向", hint)}
           </div>
         ))}
       </>
@@ -320,15 +337,27 @@ export function Studio({
         {steps.map((name, i) => (
           <button
             key={name}
+            aria-label={name}
             className={i === s ? "selected" : ""}
+            disabled={i > limit}
+            aria-current={i === s ? "step" : undefined}
+            title={
+              i > limit ? "请先完成" + steps[limit] + "。" + hint : undefined
+            }
             onClick={() => go(i)}
           >
-            <span>{i + 1}</span>
+            <span className={i < limit ? "complete" : ""}>
+              {i > limit ? <LockKeyhole /> : i < limit ? <Check /> : i + 1}
+            </span>
             {name}
           </button>
         ))}
       </nav>
-      <main className={"workspace" + (s === 3 ? " wide" : "")}>
+      <main
+        className={
+          "workspace" + (s === 3 ? " wide" : s === 2 ? " planWidth" : "")
+        }
+      >
         <header className="sectionhead">
           <h1>{titles[s]}</h1>
           <div className="row">
@@ -338,14 +367,15 @@ export function Studio({
                 {focus ? "退出专注" : "专注写作"}
               </button>
             )}
-            {s < 4 && (
-              <button className="primary" onClick={() => go(s + 1)}>
-                下一步 · {steps[s + 1]}
-                <ArrowRight />
-              </button>
-            )}
+            {nextButton}
           </div>
         </header>
+        {s === limit && hint && (
+          <div className="gate" role="status">
+            <LockKeyhole />
+            <span>{hint}</span>
+          </div>
+        )}
         {s === 0 && (
           <>
             <div className="panel">
@@ -408,76 +438,32 @@ export function Studio({
           </>
         )}
         {s === 1 && (
-          <>
-            <div className="panel">
-              {text(
-                b,
-                "outline",
-                "整本故事走向",
-                "从故事的起点到结局，写下核心矛盾、重要转折与高潮…",
-                6,
-              )}
-            </div>
-            <div className="panel">
-              {editList(
-                b.volumes,
-                "卷",
-                () => volume(),
-                "本卷的主要事件、转折与收束…",
-                (x) => (
-                  <button
-                    className="link"
-                    onClick={() => {
-                      choose(x);
-                      go(2);
-                    }}
-                  >
-                    规划本卷 · {x.arcs.length} 篇<ArrowRight />
-                  </button>
-                ),
-              )}
-            </div>
-          </>
+          <div className="panel">
+            {editList(
+              b.volumes,
+              "卷",
+              () => volume(),
+              "本卷的主要事件、转折与收束…",
+            )}
+          </div>
         )}
-        {s === 2 &&
-          (v ? (
-            <>
-              <div className="panel">
-                <label>
-                  选择分卷
-                  <select
-                    value={v.id}
-                    onChange={(e) =>
-                      choose(b.volumes.find((x) => x.id === e.target.value)!)
-                    }
-                  >
-                    {b.volumes.map((x, i) => (
-                      <option key={x.id} value={x.id}>
-                        {label(i, "卷", x.title)}（{x.arcs.length} 篇）
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {reference("本卷走向", v.summary, true)}
-                {reference("全书大纲", b.outline)}
-              </div>
-              <div className="panel">
-                {editList(
-                  v.arcs,
-                  "篇",
-                  () => arc(),
-                  "这一篇如何展开？记录情节节点、人物选择和悬念…",
-                  (x) => (
-                    <button className="link" onClick={() => write(v, x)}>
-                      进入正文 · {x.chapters.length} 章<ArrowRight />
-                    </button>
-                  ),
-                )}
-              </div>
-            </>
-          ) : (
-            empty("先在大纲中建立分卷", 1)
-          ))}
+        {s === 2 && (
+          <Planning
+            book={b}
+            choose={choose}
+            update={update}
+            controls={actions}
+            summary={(entry) =>
+              text(
+                entry,
+                "summary",
+                "本篇走向",
+                "这一篇如何展开？记录情节节点、人物选择和悬念…",
+                7,
+              )
+            }
+          />
+        )}
         {s === 3 &&
           (v ? (
             <div className="writingdesk">
@@ -489,17 +475,6 @@ export function Studio({
                 {b.volumes.map((x, i) => (
                   <div key={x.id}>
                     <b>{label(i, "卷", x.title)}</b>
-                    {!x.arcs.length && (
-                      <button
-                        className="link"
-                        onClick={() => {
-                          choose(x);
-                          go(2);
-                        }}
-                      >
-                        规划本卷
-                      </button>
-                    )}
                     {x.arcs.map((y, j) => (
                       <div key={y.id}>
                         <button
@@ -620,7 +595,6 @@ export function Studio({
                 {reference("本篇走向", a?.summary, true)}
                 {c && text(c, "summary", "本章提要", "本章要推进的情节…")}
                 {reference("本卷走向", v.summary)}
-                {reference("整本故事走向", b.outline)}
                 {reference("全局写作要求", b.rules)}
                 {reference("世界观", b.world)}
                 {reference("故事背景", b.background)}
@@ -744,12 +718,10 @@ export function Studio({
             )}
           </>
         )}
-        {s < 3 && (
+        {s < 2 && (
           <footer>
-            <button className="primary" onClick={() => go(s + 1)}>
-              下一步 · {steps[s + 1]}
-              <ArrowRight />
-            </button>
+            {s === limit && <small>{hint}</small>}
+            {nextButton}
           </footer>
         )}
       </main>

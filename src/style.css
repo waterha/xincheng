@@ -1388,3 +1388,156 @@ textarea.body {
     gap: 7px;
   }
 }
+.steps span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.steps span svg {
+  width: 62%;
+  height: 62%;
+  stroke-width: 2.3;
+}
+.steps span.complete {
+  color: var(--green);
+  background: var(--mint);
+}
+.steps button:disabled {
+  color: #6b7674;
+  opacity: 0.72;
+}
+.gate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 17px;
+  border-radius: 10px;
+  background: #eef2f0;
+  color: #526660;
+  line-height: 1.6;
+  margin-bottom: 19px;
+}
+.gate svg {
+  width: 16px;
+}
+.primary:disabled {
+  background: #6a8982;
+  opacity: 0.65;
+}
+.planWidth {
+  width: min(1150px, 94%);
+}
+.planning {
+  display: grid;
+  grid-template-columns: minmax(264px, 28%) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.directory {
+  position: sticky;
+  top: 18px;
+  max-height: calc(100dvh - 55px);
+  overflow: auto;
+  padding: 12px 13px 18px;
+}
+.directory header {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 6px 16px;
+  gap: 6px;
+}
+.directory h3 {
+  font-size: 16px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.directory header small {
+  font-size: 12px;
+}
+.volumeGroup {
+  margin-top: 10px;
+}
+.volumeRow,
+.chapterLink {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+.volumeRow.current {
+  color: var(--green);
+}
+.chapterLink {
+  justify-content: space-between;
+  flex: 1;
+  text-align: left;
+  line-height: 1.6;
+  padding: 9px 10px;
+  overflow-wrap: anywhere;
+  gap: 8px;
+}
+.chapterLink small {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.volumeRow .chapterLink {
+  padding-left: 0;
+}
+.volumeRow:hover,
+.arcList button:not(.active):hover {
+  background: #f5f8f6;
+}
+.volumeRow button[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.arcList {
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+.arcList button {
+  width: 100%;
+  font-size: 13px;
+}
+.arcList svg {
+  width: 15px;
+  color: var(--green);
+}
+.direction {
+  margin: 18px 0 24px;
+  background: #f6f8f7;
+  border-radius: 9px;
+  padding: 16px 18px;
+}
+.direction b {
+  color: var(--green);
+}
+.direction .pre {
+  margin-top: 4px;
+}
+.arcEditor .row > b {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .planning {
+    display: block;
+  }
+  .directory {
+    position: static;
+    max-height: 33dvh;
+  }
+  .arcEditor .row {
+    gap: 6px;
+  }
+  .arcEditor .icon {
+    width: 26px;
+  }
+  .planEditor h2 {
+    font-size: 18px;
+  }
+  .gate {
+    font-size: 13px;
+  }
+  .workspace > footer {
+    flex-wrap: wrap;
+  }
+}

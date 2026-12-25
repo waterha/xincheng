@@ -38,7 +38,8 @@ export type Book = {
   world: string;
   background: string;
   cast: Item[];
-  outline: string;
+  // Preserve legacy synopsis text in exported copies of existing books.
+  outline?: string;
   volumes: Volume[];
   ending: string;
   tasks: boolean[];
@@ -96,7 +97,6 @@ export function book(title: string, genre: string, cover: number): Book {
     world: "",
     background: "",
     cast: [],
-    outline: "",
     volumes: [],
     ending: "",
     tasks: checks.map(() => false),
@@ -151,6 +151,55 @@ export function current(b: Book) {
   const c = a?.chapters.find((c) => c.id === b.chapter) ?? a?.chapters[0];
   return { v, a, c };
 }
+export const described = (item: Item) =>
+  !!item.title.trim() && !!item.summary.trim();
+export const planned = (v: Volume) =>
+  v.arcs.length > 0 && v.arcs.every(described);
+
+// Derive access from the current manuscript so deletions, reordering and restored
+// backups cannot leave stale completion flags behind.
+export function workflow(b: Book) {
+  const missing = [
+    (!b.genre.trim() || b.genre.trim() === "未分类") && "类型",
+    !b.rules.trim() && "全局写作要求",
+    !b.world.trim() && "世界观",
+    !b.background.trim() && "故事背景",
+    (!b.cast.length || !b.cast.every(described)) && "角色姓名与小传",
+  ].filter(Boolean);
+  if (missing.length) return { limit: 0, hint: "请补充" + missing.join("、") };
+  if (!b.volumes.length)
+    return { limit: 1, hint: "请新建分卷，填写卷名和本卷走向" };
+  const unfinished = b.volumes.findIndex((v) => !described(v));
+  if (unfinished >= 0)
+    return {
+      limit: 1,
+      hint: "请补全" + label(unfinished, "卷", "") + "的卷名和走向",
+    };
+  const remaining = b.volumes.filter((v) => !planned(v)).length;
+  if (remaining)
+    return {
+      limit: 2,
+      hint:
+        "还有 " + remaining + " 卷待规划。每卷至少一篇，请填好篇名和本篇走向",
+    };
+  for (const [i, v] of b.volumes.entries()) {
+    for (const [j, a] of v.arcs.entries()) {
+      if (!a.chapters.length || a.chapters.some((c) => !c.body.trim()))
+        return {
+          limit: 3,
+          hint:
+            label(i, "卷", "") +
+            " · " +
+            label(j, "篇", a.title) +
+            " 还缺正文。每篇至少一章，所有章节都需要写入正文",
+        };
+    }
+  }
+  return { limit: 4, hint: "" };
+}
+export function resumeStep(b: Book) {
+  return Math.min(b.done ? 4 : b.step, workflow(b).limit);
+}
 export function manuscript(b: Book) {
   const parts = ["《" + b.title + "》"];
   let i = 0;
@@ -201,6 +250,7 @@ export function restore(text: string) {
     !Number.isInteger(b.step)
   )
     throw Error();
+  if (typeof src.outline === "string") b.outline = src.outline;
   b.tasks = checks.map((_, i) => src.tasks[i] === true);
   b.cast = src.cast.map((x) => read(item(), x));
   b.volumes = src.volumes.map((x) => {

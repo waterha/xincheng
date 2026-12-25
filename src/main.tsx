@@ -40,6 +40,8 @@ import {
   fmt,
   backup,
   restore,
+  resumeStep,
+  workflow,
   current,
   label,
   steps,
@@ -180,7 +182,7 @@ function App({ lib }: { lib: Library }) {
     return () => window.removeEventListener("popstate", back);
   }, []);
   function open(b: Book) {
-    if (b.done) b.step = 4;
+    b.step = resumeStep(b);
     history.pushState({}, "", location.href);
     setActive(b);
     b.modified = Date.now();
@@ -585,6 +587,9 @@ function App({ lib }: { lib: Library }) {
           submit={(data) => {
             if (edit) {
               Object.assign(edit, data, { modified: Date.now() });
+              const { limit } = workflow(edit);
+              edit.step = Math.min(edit.step, limit);
+              if (limit < 4) edit.done = false;
               save();
             } else {
               const b = book(data.title, data.genre, data.cover);
@@ -621,13 +626,14 @@ function Brand() {
 }
 function position(b: Book) {
   const { v, c } = current(b);
-  return b.done
+  const step = resumeStep(b);
+  return b.done && step === 4
     ? "全书已完结"
-    : b.step === 3 && c
+    : step === 3 && c
       ? label(b.volumes.indexOf(v), "卷", v.title) +
         "　 /　 " +
         label(chapters(b).indexOf(c), "章", c.title)
-      : "当前阶段 · " + steps[b.step];
+      : "当前阶段 · " + steps[step];
 }
 function Stats({ lib, books }: { lib: Library; books: Book[] }) {
   const week = Array.from({ length: 7 }, (_, i) => {

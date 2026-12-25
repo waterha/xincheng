@@ -64,7 +64,7 @@ export function BookInfo({
           if (title.trim())
             submit({
               title: title.trim(),
-              genre: genre.trim() || "未分类",
+              genre: genre.trim(),
               cover,
             });
         }}

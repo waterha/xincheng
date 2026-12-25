@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  workflow,
+  resumeStep,
+  item,
   snapshot,
   book,
   volume,
@@ -101,4 +104,66 @@ test("中文章节编号", () => {
     "九十九",
     "100",
   ]);
+});
+
+function configured() {
+  const b = book("归途", "科幻", 0);
+  b.rules = "第三人称";
+  b.world = "木星轨道";
+  b.background = "飞船失去联络";
+  b.cast = [item("季云", "负责深空通信")];
+  return b;
+}
+test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续", () => {
+  const b = configured();
+  for (const key of ["genre", "world", "rules", "background"]) {
+    assert.equal(workflow({ ...b, [key]: "　 " }).limit, 0);
+  }
+  assert.equal(workflow({ ...b, genre: "未分类" }).limit, 0);
+  assert.equal(workflow({ ...b, cast: [] }).limit, 0);
+  assert.equal(workflow({ ...b, cast: [item("季云")] }).limit, 0);
+  assert.equal(workflow(b).limit, 1);
+  b.volumes.push(volume("启程", "出发"), volume("归途"));
+  assert.equal(workflow(b).limit, 1);
+  b.volumes[1].summary = "回家";
+  assert.equal(workflow(b).limit, 2);
+});
+test("全书卷篇规划完成才解锁正文，每篇都写完才能进入完结，无需逐章提要", () => {
+  const b = configured();
+  const first = volume("启程", "出发"),
+    last = volume("归途", "回家");
+  b.volumes = [first, last];
+  first.arcs.push(arc("起飞", "离地"));
+  assert.equal(workflow(b).limit, 2);
+  last.arcs.push(arc("重逢", "　"));
+  assert.equal(workflow(b).limit, 2);
+  last.arcs[0].summary = "团聚";
+  assert.equal(workflow(b).limit, 3);
+  first.arcs[0].chapters.push(chapter("离家", "我走了。"));
+  assert.equal(workflow(b).limit, 3);
+  const c = chapter("回家", "  ");
+  last.arcs[0].chapters.push(c);
+  assert.equal(workflow(b).limit, 3);
+  c.body = "我回来了。";
+  assert.equal(workflow(b).limit, 4);
+  first.arcs.push(arc());
+  assert.equal(workflow(b).limit, 2);
+  first.arcs.pop();
+  assert.equal(workflow(b).limit, 4);
+});
+test("旧备份保留原稿，已完结标识和上次打开的位置无法绕过规划", () => {
+  const b = configured();
+  b.step = 4;
+  b.done = true;
+  b.outline = "旧稿梗概";
+  b.volumes = [volume("归途", "回家")];
+  const a = arc("重逢", "");
+  a.chapters.push(chapter("回家", "我回来了。"));
+  b.volumes[0].arcs = [a];
+  const saved = restore(json(b));
+  assert.equal(resumeStep(saved), 2);
+  assert.equal(saved.outline, b.outline);
+  assert.equal(manuscript(saved), manuscript(b));
+  saved.volumes[0].arcs[0].summary = "家人团聚";
+  assert.equal(resumeStep(saved), 4);
 });

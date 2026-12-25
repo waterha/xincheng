@@ -22,8 +22,6 @@ export function examples(): Library {
     ),
     item("阿照", "东市灯匠，能凭气味识别灯油的来处。"),
   ];
-  a.outline =
-    "沈砚循着幽灵漕船上的灯火追查父亲旧案，在上元灯会之前揭开藏在地下水道中的秘密。";
   const v = volume(
     "长安夜雨",
     "从漕船现身到找到地下水道的入口，沈砚与阿照决定结伴查案。",
@@ -64,12 +62,18 @@ export function examples(): Library {
     ),
   ];
   v.arcs = [p, arc("暗渠", "二人从灯座的花纹中辨出旧水道的走向。")];
-  a.volumes = [v, volume("上元灯火", "追查漕粮去向，在灯会之夜还原真相。")];
+  const festival = volume("上元灯火", "追查漕粮去向，在灯会之夜还原真相。");
+  festival.arcs = [
+    arc("灯下旧账", "阿照在灯架上发现旧账，沈砚查明运粮船失踪的缘由。"),
+    arc("万家灯明", "上元之夜，沈砚在众人面前还原父亲最后一次押船的经过。"),
+  ];
+  a.volumes = [v, festival];
   a.step = 3;
   a.chapter = p.chapters[2].id;
   a.modified -= 600000;
   const b = book("星海回响", "科幻", 1);
-  b.outline = "一段来自未来的呼救，迫使观测员重新思考返航的意义。";
+  b.rules = "用第三人称写作，注意深空观测的科学细节。";
+  b.background = "返航前夕，观测员收到了来自未来的呼救。";
   b.world = "人类最后的深空站环绕一颗海洋行星运行。海水可以储存声波。";
   b.cast = [item("林遥", "深空站最后一位值班员，计划在明天返航。")];
   const s = volume("潮汐", "在撤离前确认信号的来源。"),
@@ -89,7 +93,10 @@ export function examples(): Library {
   b.step = 2;
   b.modified -= 10800000;
   const c = book("盛夏来信", "青春", 2);
-  c.outline = "一封迟到多年的信，让两个朋友在故乡重逢。";
+  c.rules = "第一人称，用简短对话和生活细节描写重逢。";
+  c.world = "沿海小城，旧校舍外有一条直通海边的坡道。";
+  c.background = "一封迟到多年的信，让两个朋友在故乡重逢。";
+  c.cast = [item("我", "回到故乡的毕业生，与旧友有一个十年之约。")];
   const d = volume("海风", "回到离开多年的小城。"),
     e = arc("重逢", "信中约定的那一天，两个人都来了。");
   e.chapters = [
