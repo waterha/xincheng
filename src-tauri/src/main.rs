@@ -127,7 +127,7 @@ fn winhttp_request(
             if proxy_w.is_some() {
                 WINHTTP_ACCESS_TYPE_NAMED_PROXY
             } else {
-                WINHTTP_ACCESS_TYPE_DEFAULT_PROXY
+                WINHTTP_ACCESS_TYPE_NO_PROXY
             },
             proxy_w
                 .as_ref()
