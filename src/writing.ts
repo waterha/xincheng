@@ -50,6 +50,11 @@ export const tasks = {
     "plan",
     "围绕{{field}}塑造人物，结合故事中的处境和人物关系，用具体细节区分不同角色。",
   ],
+  characterScan: [
+    "跨卷角色识别",
+    "plan",
+    "阅读所有分卷走向和章节大纲，只找出在每一卷的大纲中都明确出现、后续可能反复登场的人物姓名。排除地点、组织、物品、称谓和只出现一次的人物。",
+  ],
   volume: [
     "分卷大纲",
     "plan",
@@ -364,7 +369,9 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
               range.length +
               " 字，字数不含章名，不写正文。"
             : "")
-        : "只输出可以直接使用的中文文本，不要额外解释。";
+        : task === "characterScan"
+          ? '只输出 JSON 字符串数组，例如 ["沈砚","阿照"]。只保留在每一卷的大纲资料中都出现的人物姓名，不要输出地点、组织、物品、称谓或解释。'
+          : "只输出可以直接使用的中文文本，不要额外解释。";
   const messages = [
     {
       role: "system",
@@ -431,4 +438,24 @@ export function parseBatch(raw: string, start?: number, end?: number) {
     title: String(x.title).trim(),
     summary: String(x.summary).trim(),
   }));
+}
+
+export function parseCharacterCandidates(raw: string) {
+  let data: unknown;
+  try {
+    data = JSON.parse(
+      raw.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, ""),
+    );
+  } catch {
+    throw Error("请重新识别，模型没有返回有效的角色列表。");
+  }
+  if (!Array.isArray(data) || data.length > 30)
+    throw Error("角色列表格式不正确。");
+  const names = data
+    .filter((x): x is string => typeof x === "string")
+    .map((x) => x.trim())
+    .filter((x) => x.length >= 2 && x.length <= 12)
+    .filter((x, i, all) => all.indexOf(x) === i);
+  if (!names.length) throw Error("没有找到跨卷重复角色。");
+  return names;
 }

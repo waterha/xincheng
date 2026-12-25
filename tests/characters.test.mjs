@@ -10,7 +10,7 @@ import {
   characterInfo,
 } from "../src/characters.ts";
 import { book, item, migrateBook, restore } from "../src/model.ts";
-import { compose, config } from "../src/writing.ts";
+import { compose, config, parseCharacterCandidates } from "../src/writing.ts";
 
 const profile = {
   姓名: "白芷",
@@ -133,4 +133,25 @@ test("自定义模板与 Skill 下仍限定整卡格式和单项，正文读取�
   assert.match(draft, /第N章必现/);
   assert.ok(context.includes(JSON.stringify(profile)));
   assert.ok(!context.includes(b.blurb));
+});
+
+test("跨卷角色识别只返回 JSON 名单并要求规划阶段按跨卷条件工作", () => {
+  const b = book("跨卷", "悬疑", 0);
+  b.volumes = [
+    { id: "a", title: "一", summary: "沈砚遇见阿照", chapters: [] },
+    { id: "b", title: "二", summary: "阿照帮助沈砚", chapters: [] },
+  ];
+  const cfg = config({ endpoint: "", model: "test" });
+  const result = compose(
+    cfg,
+    { book: b, task: "characterScan", field: "跨卷重复角色", value: "" },
+    "",
+  );
+  assert.match(result.messages[0].content, /JSON 字符串数组/);
+  assert.match(result.messages[1].content, /沈砚.*阿照/s);
+  assert.deepEqual(
+    parseCharacterCandidates(JSON.stringify(["沈砚", "阿照", "沈砚"])),
+    ["沈砚", "阿照"],
+  );
+  assert.throws(() => parseCharacterCandidates("[]"));
 });

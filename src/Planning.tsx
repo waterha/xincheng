@@ -22,6 +22,7 @@ import {
 } from "./model";
 import { Assist } from "./Assistant";
 import { OutlineGenerator } from "./OutlineGenerator";
+import { CharacterSync } from "./CharacterSync";
 
 type Props = {
   book: Book;
@@ -48,6 +49,7 @@ export function Planning({
   const numbers = new Map(chapters(book).map((x, i) => [x, i]));
   const [closed, setClosed] = useState<string[]>([]);
   const [generating, generate] = useState(false);
+  const [syncing, sync] = useState(false);
   function select(x: Volume, z?: Chapter) {
     setClosed((ids) => ids.filter((id) => id !== x.id));
     choose(x, z ?? x.chapters.find((entry) => !described(entry)));
@@ -133,6 +135,12 @@ export function Planning({
           <header className="wrap">
             <h2>{label(vi, "卷", v.title)}</h2>
             <div className="row wrap">
+              {volumes.length > 1 && (
+                <button className="outline" onClick={() => sync(true)}>
+                  <Sparkles />
+                  同步重复角色
+                </button>
+              )}
               <button className="outline" onClick={add}>
                 <Plus />
                 新建章节
@@ -235,6 +243,15 @@ export function Planning({
           settings={settings}
           close={() => generate(false)}
           applied={edit}
+        />
+      )}
+      {syncing && (
+        <CharacterSync
+          book={book}
+          lib={lib}
+          settings={settings}
+          close={() => sync(false)}
+          update={update}
         />
       )}
     </div>
