@@ -76,7 +76,7 @@ export function Assistant({
     setBusy(true);
     setError("");
     const ctrl = (controller.current = new AbortController());
-    const timeout = setTimeout(() => ctrl.abort(), 90000);
+    const timeout = setTimeout(() => ctrl.abort(), 120000);
     try {
       const response = await completion(
         profile,
@@ -171,7 +171,7 @@ export function Assistant({
             点击生成会将预览内容发送到 {profile.endpoint}，可能产生费用。
           </p>
         ) : (
-          <p>请先配置此阶段使用的模型服务。</p>
+          <p>请先在「API 设置」中配置此阶段使用的模型。</p>
         )}
         {error && (
           <p className="danger" role="alert">

@@ -7,10 +7,11 @@ import {
   Boxes,
   Plus,
   RotateCcw,
-  Trash2,
   Copy,
   Check,
 } from "lucide-react";
+import { Models, profileLabel } from "./Models";
+import { validateProfile } from "./api";
 import { Dialog } from "./ui";
 import { type Book, type Library, uid } from "./model";
 import {
@@ -25,12 +26,9 @@ import {
   templateError,
   emptyScope,
   sessionKeys,
-  verifyEndpoint,
-  completion,
   type Task,
   type Skill,
   type Scope,
-  type Profile,
 } from "./writing";
 import { pagekin, pagekinOptions } from "./pagekin";
 import { PagekinLibrary } from "./PagekinLibrary";
@@ -38,7 +36,7 @@ import { localSkill, githubSkill } from "./skills";
 
 const tabs = [
   ["常规", SlidersHorizontal],
-  ["模型服务", Network],
+  ["API 设置", Network],
   ["写作 Skill", BookOpenText],
   ["提示词模板", ScrollText],
   ["分工模型", Boxes],
@@ -59,6 +57,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
     if (book) draft.books[book.id] ??= emptyScope();
     return draft;
   });
+  const [selected, setSelected] = useState(cfg.profiles[0].id);
   const [keys] = useState(() => new Map(sessionKeys));
   const [general] = useState(() => ({ size: lib.size, goal: lib.goal }));
   const [, refresh] = useReducer((n) => n + 1, 0);
@@ -79,13 +78,26 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
         general.goal > 999999
       )
         throw Error("每日目标须为 1 至 999999 的整数。");
+      const configured = cfg.profiles.filter(
+        (p) => p.model.trim() || p.endpoint.trim() || keys.get(p.id)?.trim(),
+      );
+      if (configured.length && configured.length !== cfg.profiles.length) {
+        for (const p of cfg.profiles)
+          if (!configured.includes(p)) unbind(p.id, "routes");
+        cfg.profiles = configured;
+      }
       for (const p of cfg.profiles) {
         p.model = p.model.trim();
         p.endpoint = p.endpoint.trim();
-        if (!p.model && !p.endpoint && p.id === "default") continue;
-        if (!p.model || !p.endpoint)
-          throw Error("请补全模型服务的地址和模型名称。");
-        verifyEndpoint(p.endpoint);
+        p.name = p.name?.trim();
+        if (!p.model && !p.endpoint && cfg.profiles.length === 1) continue;
+        try {
+          validateProfile(p);
+        } catch (e) {
+          setTab(1);
+          setSelected(p.id);
+          throw e;
+        }
       }
       for (const group of [cfg.global, ...Object.values(cfg.books)]) {
         for (const id of taskIds) {
@@ -209,10 +221,10 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
               <div className="direction">
                 <h3>AI 写作助手</h3>
                 <p>
-                  先在模型服务中配置默认模型，再按需选择各阶段的写作规则、提示词和模型。
+                  先在「API 设置」中配置默认模型，再按需选择各阶段的写作规则、提示词和模型。
                 </p>
                 <button className="link" onClick={() => setTab(1)}>
-                  配置模型服务 →
+                  配置 API →
                 </button>
               </div>
               <p className="muted">
@@ -224,6 +236,8 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
           {tab === 1 && (
             <Models
               profiles={cfg.profiles}
+              selected={selected}
+              select={setSelected}
               keys={keys}
               refresh={refresh}
               remove={(id) => {
@@ -329,22 +343,19 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                         refresh();
                       }}
                     >
-                      {project && (
-                        <option value="inherit">
-                          跟随全局 ·{" "}
-                          {cfg.profiles.find(
-                            (x) =>
-                              x.id === (cfg.global.routes[id] || "default"),
-                          )?.model || "默认模型"}
-                        </option>
-                      )}
-                      {cfg.profiles.map((p, i) => (
-                        <option
-                          key={p.id}
-                          value={i === 0 && !project ? "inherit" : p.id}
-                        >
-                          {i === 0 ? "默认模型" : "模型 " + (i + 1)} ·{" "}
-                          {p.model || "未配置"}
+                      <option value="inherit">
+                        {project ? "跟随全局" : "跟随默认"} ·{" "}
+                        {profileLabel(
+                          (project &&
+                            cfg.profiles.find(
+                              (x) => x.id === cfg.global.routes[id],
+                            )) ||
+                            cfg.profiles[0],
+                        )}
+                      </option>
+                      {cfg.profiles.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {profileLabel(p)}
                         </option>
                       ))}
                     </select>
@@ -359,7 +370,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
               ))}
               <button className="link" onClick={() => setTab(1)}>
                 <Plus />
-                管理模型服务
+                管理 API 设置
               </button>
             </>
           )}
@@ -378,121 +389,6 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
         </button>
       </footer>
     </Dialog>
-  );
-}
-
-function Models({
-  profiles,
-  keys,
-  refresh,
-  remove,
-}: {
-  profiles: Profile[];
-  keys: Map<string, string>;
-  refresh: () => void;
-  remove: (id: string) => void;
-}) {
-  const [testing, test] = useState(""),
-    [message, report] = useState("");
-  return (
-    <>
-      <div className="row between">
-        <h3>模型服务</h3>
-        <button
-          className="outline"
-          onClick={() => {
-            profiles.push({ id: uid(), endpoint: "", model: "" });
-            refresh();
-          }}
-        >
-          <Plus />
-          添加模型
-        </button>
-      </div>
-      <p className="muted">
-        使用允许浏览器访问的 Chat Completions
-        兼容接口。密钥仅保留到刷新，变更地址时会清空。测试会发送一条简短请求，可能产生费用。
-      </p>
-      {profiles.map((p, i) => (
-        <div className="block" key={p.id}>
-          <div className="row between">
-            <b>{i === 0 ? "默认模型" : "模型 " + (i + 1)}</b>
-            {i > 0 && (
-              <button
-                className="icon danger"
-                aria-label="删除模型"
-                onClick={() => {
-                  if (confirm("移除此模型及关联分工？")) remove(p.id);
-                }}
-              >
-                <Trash2 />
-              </button>
-            )}
-          </div>
-          <label>
-            Chat Completions 完整地址
-            <input
-              type="url"
-              placeholder="https://…/v1/chat/completions"
-              value={p.endpoint}
-              onChange={(e) => {
-                p.endpoint = e.target.value;
-                keys.delete(p.id);
-                refresh();
-              }}
-            />
-          </label>
-          <div className="two">
-            <label>
-              模型名称
-              <input
-                value={p.model}
-                onChange={(e) => {
-                  p.model = e.target.value;
-                  refresh();
-                }}
-              />
-            </label>
-            <label>
-              API 密钥
-              <input
-                type="password"
-                autoComplete="off"
-                value={keys.get(p.id) ?? ""}
-                onChange={(e) => {
-                  keys.set(p.id, e.target.value);
-                  refresh();
-                }}
-              />
-            </label>
-          </div>
-          <button
-            className="link"
-            disabled={!!testing || !p.endpoint || !p.model}
-            onClick={async () => {
-              test(p.id);
-              report("");
-              try {
-                await completion(
-                  p,
-                  keys.get(p.id) || "",
-                  [{ role: "user", content: "请回复 OK" }],
-                  AbortSignal.timeout(20000),
-                );
-                report(p.model + " · 连接成功");
-              } catch (e) {
-                report((e as Error).message);
-              } finally {
-                test("");
-              }
-            }}
-          >
-            {testing === p.id ? "连接中…" : "测试连接"}
-          </button>
-        </div>
-      ))}
-      {message && <p role="status">{message}</p>}
-    </>
   );
 }
 

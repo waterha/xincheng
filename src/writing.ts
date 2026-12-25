@@ -84,7 +84,9 @@ export type Task = keyof typeof tasks;
 export const taskIds = Object.keys(tasks) as Task[];
 export type Template = { role: string; guidance: string };
 export type Skill = { id: string; name: string; content: string };
-export type Profile = { id: string; model: string; endpoint: string };
+import type { Profile } from "./api.ts";
+export type { Profile } from "./api.ts";
+export { verifyEndpoint, completion } from "./api.ts";
 export type Scope = {
   skills: Skill[];
   bindings: Partial<Record<Stage, string>>;
@@ -174,7 +176,7 @@ export function resolve(cfg: AIConfig, bookId: string | undefined, task: Task) {
   const project = bookId ? cfg.books[bookId] : undefined,
     base = cfg.global,
     stage = tasks[task][1];
-  const route = project?.routes[stage] ?? base.routes[stage] ?? "default";
+  const route = project?.routes[stage] ?? base.routes[stage];
   const profile = cfg.profiles.find((x) => x.id === route) ?? cfg.profiles[0];
   const binding = project?.bindings[stage] ?? base.bindings[stage];
   const skill = [
@@ -337,42 +339,4 @@ export function parseBatch(raw: string, start?: number, end?: number) {
     title: String(x.title).trim(),
     summary: String(x.summary).trim(),
   }));
-}
-export function verifyEndpoint(endpoint: string) {
-  const u = new URL(endpoint);
-  if (
-    u.username ||
-    u.password ||
-    !(
-      u.protocol === "https:" ||
-      (u.protocol === "http:" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname))
-    )
-  )
-    throw Error("请使用 HTTPS 或本机地址，勿在地址中填写凭据。");
-  return u;
-}
-export async function completion(
-  profile: Profile,
-  key: string,
-  messages: { role: string; content: string }[],
-  signal: AbortSignal,
-) {
-  const res = await fetch(verifyEndpoint(profile.endpoint), {
-    method: "POST",
-    signal,
-    redirect: "error",
-    credentials: "omit",
-    headers: {
-      "Content-Type": "application/json",
-      ...(key ? { Authorization: "Bearer " + key } : {}),
-    },
-    body: JSON.stringify({ model: profile.model, messages }),
-  });
-  if (!res.ok)
-    throw Error("请求失败（" + res.status + "），请检查地址、模型和密钥。");
-  const result = (await res.json()).choices?.[0]?.message?.content;
-  if (typeof result !== "string" || !result.trim())
-    throw Error("接口没有返回有效文本。");
-  return result.trim();
 }

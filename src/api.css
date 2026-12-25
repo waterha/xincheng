@@ -1,0 +1,100 @@
+.apiSwitcher {
+  background: #f5f8f7;
+  padding: 6px 9px;
+  border-radius: 10px;
+  gap: 7px;
+}
+.apiSwitcher select {
+  font-weight: 550;
+  color: var(--green);
+}
+.apiForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+.apiForm input:not([hidden], [type="checkbox"]),
+.apiForm select,
+.apiSwitcher select {
+  padding-block: 8px;
+}
+.apiForm .row.between {
+  min-height: 22px;
+  margin-bottom: 5px;
+  gap: 6px;
+}
+.apiForm .link,
+.apiSwitcher .link {
+  font-size: 13px;
+  gap: 5px;
+}
+.apiForm .link svg {
+  width: 14px;
+  height: 14px;
+}
+.apiForm .apiTarget {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.apiKey input::-ms-reveal {
+  display: none;
+}
+.apiForm .apiChoices {
+  width: min(45%, 165px);
+}
+.apiKey {
+  position: relative;
+}
+.apiKey .icon {
+  position: absolute;
+  right: 7px;
+  top: 4px;
+}
+.apiForm .apiKey input:not([hidden]) {
+  padding-right: 46px;
+}
+.apiAdvanced {
+  border-block: 1px solid var(--border);
+  padding: 10px 0;
+}
+.apiAdvanced summary {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+}
+.apiAdvanced summary::-webkit-details-marker {
+  display: none;
+}
+.apiAdvanced[open] summary svg {
+  transform: rotate(90deg);
+}
+.apiAdvanced summary span {
+  margin-left: auto;
+}
+.apiAdvanced .two {
+  margin: 16px 0 12px;
+}
+.apiAdvanced small {
+  margin-bottom: 9px;
+}
+.apiSuccess {
+  color: var(--green);
+}
+.apiForm [role="status"] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .apiForm .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .apiSwitcher {
+    padding: 6px;
+    gap: 3px;
+  }
+  .apiForm .row.wrap {
+    gap: 6px;
+  }
+}
