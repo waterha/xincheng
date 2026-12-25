@@ -1,4 +1,4 @@
-import { book, item, volume, chapter, checks, type Library } from "./model";
+import { book, item, volume, chapter, checks, type Library } from "./model.ts";
 export function examples(): Library {
   const a = book("雾隐长安", "悬疑", 0);
   a.rules =

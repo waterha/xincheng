@@ -4,19 +4,43 @@
 
 ## Windows 桌面版
 
-双击 `release/星程写作.exe` 打开独立窗口。程序内置界面、封面和写作 Skill，无需启动开发服务器。书架、写作、导入和导出支持离线使用。调用远程 AI 或从 GitHub 导入 Skill 时需要网络。
+优先双击 `release/星程写作·原生版.exe`。原生版用 Rust、Win32 控件和 GDI 绘制界面，通过 WinHTTP 连接模型，运行时无需浏览器、WebView2、Node.js 或本地服务器。旧版 `release/星程写作.exe` 仍可单独打开。两版均支持离线写作、导入和导出，远程 AI 与 GitHub 导入需要联网。
 
-- 适用于 Windows x64，需要 Microsoft Edge WebView2 运行时。
-- 书库位于 `%LOCALAPPDATA%\com.waterha.xincheng\library.json`，由当前 Windows 用户独立保存。更新时请关闭旧版程序后替换 EXE，保留数据目录。
-- 网页版与桌面版书库相互独立。迁移旧作时，从原书架的书籍菜单导出 JSON，在桌面版点击「导入备份」。已导出的书籍 JSON 可以直接导入。
-- 桌面版保存时先写入临时文件，写入成功后替换书库。关闭窗口时会等候保存完成。若有多个窗口，请避免同时修改同一书库。
+| 版本 | Windows 本地书库 | 运行环境 |
+| --- | --- | --- |
+| 原生版 | `%LOCALAPPDATA%\com.waterha.xincheng.native\library.json` | Windows x64 |
+| 旧版 | `%LOCALAPPDATA%\com.waterha.xincheng\library.json` | Windows x64 和 WebView2 |
+
+**原生版首次启动时会复制旧版已保存的书库。** 若找不到旧版书库，则创建示例书。此后两份书库独立保存，修改不会互相同步。需要再次迁移时，请导出单本 JSON 备份并在另一版书架上选择「导入备份」。网页版的书库也独立保存。
+
+原生版只允许单个实例编辑书库。每次打开已有原生书库时将上一次的文件保存为同目录的 `previous.json`。写作时短暂停顿即自动保存，也可按 Ctrl+S。两版均先写入临时文件，写入成功后替换书库，关闭窗口时会等候保存。更新程序前先关闭对应版本并保留数据目录。
+
+原生版采用列表书架和六种纯色封面。模型列表需要在「偏好设置 → API 设置」中点击「获取模型」，也可直接填写名称。导入本地 Skill 时选择主文件，程序会读取同目录下直接引用的 `references/` 文本。生成期间点击「停止等待」会忽略后续结果，已发出的请求仍可能产生费用。
+
+### 内存对照
+
+2026 年 12 月 25 日在同一台 Windows 电脑上打开两个正式版程序，停在书架空闲状态。以下是三次采样的中位数，按应用进程树合计，包含旧版的 WebView2 子进程。专用工作集衡量驻留在内存中的私有页面，私有提交量单独列出。打开长篇正文、通读全书和请求模型时的占用会变化。
+
+| 版本 | 进程数 | 专用工作集 | 私有提交量 |
+| --- | ---: | ---: | ---: |
+| 原生版 | 1 | 1.63 MiB | 2.38 MiB |
+| 旧版 | 7 | 97.96 MiB | 229.38 MiB |
+
+在 `release` 目录中打开两个版本并停留在同一页面后，可从项目根目录运行 `./scripts/measure-memory.ps1` 复测。
 
 ### 从源码构建 EXE
 
-在 Windows x64 上准备 Node.js 24 或更新版本、稳定版 Rust MSVC 工具链、Visual Studio C++ 生成工具和 Windows SDK。执行以下命令生成 `release/星程写作.exe`。
+在 Windows x64 上准备 Node.js 24 或更新版本、稳定版 Rust MSVC 工具链、Visual Studio C++ 生成工具和 Windows SDK。原生版的构建脚本先从项目中生成类型、示例书、Skill、提示词与模型预设，再将这些资源编入 EXE。
 
 ```powershell
 npm ci
+npm run native
+cargo test --release --locked --manifest-path native/Cargo.toml
+```
+
+如需构建旧版，请另行运行以下命令。
+
+```powershell
 npm run desktop
 ```
 
@@ -38,7 +62,7 @@ npm run desktop
 3. 每卷至少规划一章，填写全部章节名和章节大纲后解锁正文。旧版书稿按原顺序合并至所属卷，原篇名和走向可在「旧版规划笔记」中查看。
 4. 所有章节有正文后即可进入完结阶段。
 
-书架另有全局灵感笔记、每日写作目标、七日字数统计和回收站。正文统计按非空白字符计算，包含标点。每日新增字数累计正文编辑时的正增量，包含粘贴和 AI 插入，删除文字不会倒扣。
+书架另有全局灵感笔记、每日写作目标、每日字数统计和回收站。正文统计按非空白字符计算，包含标点。每日新增字数累计正文编辑时的正增量，包含粘贴和 AI 插入，删除文字不会倒扣。
 
 ## 保存与迁移
 
@@ -54,7 +78,7 @@ npm run desktop
 在「偏好设置 → API 设置」选择服务商，核对 Base URL 和调用协议，填写 API Key。支持 OpenAI 兼容 Chat Completions、OpenAI Responses、Google Gemini 和 Anthropic Messages。原有完整请求地址会继续按原样调用。远程服务需使用 HTTPS，本机服务也可使用 localhost、127.0.0.1 或 [::1] 的 HTTP 地址。
 
 - 提供 DeepSeek、硅基流动、智谱（两种协议）、OpenAI、xAI、Gemini、OpenCode Go、NovelAI、Ollama、LM Studio 和自定义选项。
-- 输入密钥或选择本地服务后会尝试读取模型列表，可手动刷新或直接填写模型名称。桌面版和网页版直连时需要服务允许跨域访问，并支持非流式 JSON 响应。获取列表失败时仍可手填名称测试。内置模型名称与容量参考来自本机 Pagekin 1.5.6 的预设，实际可用性以服务商为准。
+- 原生版点击「获取模型」读取列表。旧版和网页版输入密钥或选择本地服务后会尝试读取列表，这两个版本直连时需要服务允许跨域访问。各版本均使用非流式 JSON 响应。获取列表失败时仍可手填名称测试。内置模型名称与容量参考来自本机 Pagekin 1.5.6 的预设，实际可用性以服务商为准。
 - 「高级设置」可设置别名、上下文窗口、温度、最大输出 Tokens 和模型输出容量，OpenAI 两种协议还可指定推理强度。仅为接受这些参数的模型填写。部分服务会在列表中提供容量信息，输入长度按字符粗略估算。
 - 「测试连接」会发送一条简短的测试消息，可能产生费用。点击「保存设置」后生效。切换服务商或编辑地址会清除该配置中的密钥。
 
@@ -92,7 +116,7 @@ cargo test --release --locked --features custom-protocol --manifest-path src-tau
 npm run preview
 ```
 
-桌面版使用 Tauri 2 和 Windows WebView2，前端使用 React、TypeScript 和 Vite。网页版使用 idb-keyval，构建结果位于 `dist/`，可部署到支持 HTTPS 的静态站点。项目采用相对资源路径，支持子目录。预览地址和开发地址的端口通常不同，两者的本地书库相互独立。
+旧版桌面程序使用 Tauri 2 和 Windows WebView2，前端使用 React、TypeScript 和 Vite。网页版使用 idb-keyval，构建结果位于 `dist/`，可部署到支持 HTTPS 的静态站点。项目采用相对资源路径，支持子目录。预览地址和开发地址的端口通常不同，两者的本地书库相互独立。
 
 ## 许可
 

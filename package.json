@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "native": "node --experimental-strip-types scripts/native-data.mjs && cargo build --manifest-path native/Cargo.toml --release --locked && node scripts/desktop.mjs native",
     "desktop": "tauri build --no-bundle && node scripts/desktop.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
