@@ -42,7 +42,7 @@ test("默认模型按排序更新，已绑定的旧配置仍按 ID 使用完整 
 });
 
 test("服务商前缀、完整路径、本机地址与凭据检查", () => {
-  assert.equal(Object.keys(providers).length, 12);
+  assert.equal(Object.keys(providers).length, 13);
   for (const preset of Object.values(providers)) {
     if (!preset.endpoint) continue;
     const p = { ...legacy, ...preset };
@@ -61,6 +61,10 @@ test("服务商前缀、完整路径、本机地址与凭据检查", () => {
   assert.equal(
     apiUrl({ ...legacy, ...providers.novelai }).pathname,
     "/oa/v1/chat/completions",
+  );
+  assert.equal(
+    apiUrl({ ...legacy, ...providers.fastaitoken }).href,
+    "https://www.fastaitoken.com/v1/chat/completions",
   );
   for (const bad of [
     "https://user:pass@remote.invalid",

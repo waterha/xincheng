@@ -49,6 +49,11 @@ export const providers: Record<
     endpoint: "https://opencode.ai/inference/go/openai/v1",
     protocol: "chat",
   },
+  fastaitoken: {
+    name: "FastAIToken（中转站）",
+    endpoint: "https://www.fastaitoken.com/v1",
+    protocol: "chat",
+  },
   novelai: {
     name: "NovelAI",
     endpoint: "https://text.novelai.net/oa",

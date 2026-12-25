@@ -174,7 +174,7 @@ function ModelForm({
     setModels([]);
     setAuto(false);
   }
-  function resetService(patch: Partial<Profile>, clearKey: boolean) {
+  function resetService(patch: Partial<Profile>, clearKey = false) {
     resetList();
     if (clearKey) {
       keys.delete(p.id);
@@ -339,7 +339,7 @@ function ModelForm({
           }
           spellCheck={false}
           onChange={(e) =>
-            resetService({ endpoint: e.target.value, protocol, exact }, true)
+            resetService({ endpoint: e.target.value, protocol, exact })
           }
         />
         {target && !exact && (
@@ -349,7 +349,7 @@ function ModelForm({
       <div>
         <div className="row between wrap">
           <label htmlFor="api-key">API Key</label>
-          <small>仅本次使用，重启、刷新或修改地址后清空</small>
+          <small>仅本次使用，关闭应用后清空</small>
         </div>
         <div className="apiKey">
           <input
