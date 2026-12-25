@@ -24,6 +24,11 @@ export const tasks = {
     "plan",
     "围绕{{field}}的用途和主题，给出一个简洁、有辨识度的名称。",
   ],
+  blurb: [
+    "作品简介",
+    "plan",
+    "根据书名、类型与已确定的设定和情节，为《{{title}}》撰写一段面向读者的作品简介。突出主角、核心冲突和悬念，避免剧透结局，不写标题。",
+  ],
   setting: [
     "作品设定",
     "plan",
@@ -213,7 +218,9 @@ export type Target = {
   range?: { start: number; end: number; length: number };
 };
 export function compose(cfg: AIConfig, target: Target, instruction: string) {
-  const { book: b, task, field, value, short, extra } = target;
+  const { book: b, task, field, short, extra } = target;
+  // Keep the current blurb local for append/replace, even with a custom {{value}} template.
+  const value = task === "blurb" ? "" : target.value;
   const resolved = resolve(cfg, b?.id, task),
     { template, skill } = resolved;
   const v = b ? current(b).v : undefined;
@@ -290,7 +297,10 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
         : undefined,
     补充资料: extra,
     目标字段: field,
-    已有内容: task === "revise" || task === "review" ? undefined : value,
+    已有内容:
+      task === "blurb" || task === "revise" || task === "review"
+        ? undefined
+        : value,
   };
   const references = [
     b?.genre.trim() && b.genre,

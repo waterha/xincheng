@@ -47,6 +47,7 @@ import { GenreField } from "./GenreField";
 import { Planning } from "./Planning";
 import type { Task } from "./writing";
 const fieldTasks: Record<string, Task> = {
+  作品简介: "blurb",
   世界观: "world",
   角色小传: "character",
   本卷走向: "volume",
@@ -148,12 +149,18 @@ export function Studio({
   ) {
     const change = (value: string) => {
       obj[key] = value;
-      update();
+      if (key === "blurb") {
+        b.modified = Date.now();
+        save();
+      } else update();
     };
     return (
       <div className="field">
         <div className="row between">
-          <b>{name}</b>
+          <b>
+            {name}
+            {key === "blurb" && <small>　选填 · AI 生成时不读取简介</small>}
+          </b>
           <Assist
             field={
               key === "summary" && obj.title ? obj.title + " · " + name : name
@@ -404,6 +411,13 @@ export function Studio({
                   update();
                 }}
               />
+              {text(
+                b,
+                "blurb",
+                "作品简介",
+                "写一段给读者看的简介，介绍主角、故事看点和悬念…",
+                4,
+              )}
               {text(
                 b,
                 "rules",

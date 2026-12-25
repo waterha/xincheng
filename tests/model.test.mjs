@@ -58,6 +58,19 @@ test("导入保留写作位置、设定与校对进度，副本使用独立标�
   assert.equal(copy.rules, b.rules);
   assert.equal(manuscript(copy), manuscript(b));
 });
+test("简介随备份恢复，旧书默认为空，不影响工作流、正文和字数", () => {
+  const b = sample();
+  const before = workflow(b),
+    body = manuscript(b),
+    count = words(b);
+  b.blurb = "作品简介第一段\n第二段";
+  assert.equal(restore(json(b)).blurb, b.blurb);
+  assert.deepEqual(workflow(b), before);
+  assert.equal(manuscript(b), body);
+  assert.equal(words(b), count);
+  delete b.blurb;
+  assert.equal(restore(json(b)).blurb, "");
+});
 test("删除唯一章节后可以从空卷开始", () => {
   const b = sample();
   b.volumes[1].chapters.shift();

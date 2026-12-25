@@ -64,6 +64,33 @@ test("模板按本书、全局、内置顺序生效，变量和写作上下文�
   delete cfg.global.templates.draft;
   assert.equal(compose(cfg, target, "").source, "内置");
 });
+test("所有 AI 任务均不读取作品简介，包括简介生成和自定义模板", () => {
+  const { b, cfg, local } = setup();
+  local.templates.blurb = {
+    role: "编辑",
+    guidance: "请为{{title}}起草简介。{{value}}",
+  };
+  for (const task of taskIds) {
+    const run = (blurb) => {
+      b.blurb = blurb;
+      return compose(
+        cfg,
+        {
+          book: b,
+          task,
+          field: task === "blurb" ? "作品简介" : "目标",
+          value: task === "blurb" ? b.blurb : "原文",
+        },
+        "",
+      );
+    };
+    const baseline = run("");
+    const actual = run("不应发送的简介标记");
+    assert.deepEqual(actual.messages, baseline.messages, task);
+    assert.equal(actual.references, baseline.references);
+    assert.ok(!JSON.stringify(actual.messages).includes(b.blurb));
+  }
+});
 test("所有内置模板有效，拒绝未知变量或角色中的占位符", () => {
   for (const id of taskIds) assert.equal(templateError(builtin(id)), "");
   assert.ok(templateError({ role: "a", guidance: "{{bad}}" }));

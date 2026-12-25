@@ -22,6 +22,7 @@ export type Book = {
   cover: number;
   created: number;
   modified: number;
+  blurb: string;
   rules: string;
   world: string;
   background: string;
@@ -71,6 +72,7 @@ export const volume = (title = "", summary = ""): Volume => ({
 });
 // Collapse pre-v2 groups without changing chapter IDs, order, or manuscript text.
 export function migrateBook(b: Book) {
+  b.blurb ??= "";
   for (const v of b.volumes) {
     if (Array.isArray(v.chapters)) continue;
     const old = v as Volume & { arcs: (Item & { chapters: Chapter[] })[] };
@@ -96,6 +98,7 @@ export function book(title: string, genre: string, cover: number): Book {
     cover,
     created: Date.now(),
     modified: Date.now(),
+    blurb: "",
     rules: "",
     world: "",
     background: "",
