@@ -19,6 +19,7 @@ import {
   History,
   LibraryBig,
   LockKeyhole,
+  Sparkles,
 } from "lucide-react";
 import {
   type Book,
@@ -45,6 +46,7 @@ import {
 } from "./model";
 import { GenreField } from "./GenreField";
 import { Planning } from "./Planning";
+import { VolumeGenerator } from "./VolumeGenerator";
 import type { Task } from "./writing";
 const fieldTasks: Record<string, Task> = {
   作品简介: "blurb",
@@ -81,6 +83,7 @@ export function Studio({
   edit,
 }: Props) {
   const [focus, setFocus] = useState(false),
+    [volumeGenerating, setVolumeGenerating] = useState(false),
     [reading, setReading] = useState(b.done && b.step === 4),
     [versions, showVersions] = useState(false),
     [preview, selectVersion] = useState(0);
@@ -210,6 +213,10 @@ export function Studio({
             <Plus />
             新建分卷
           </button>
+          <button className="outline" onClick={() => setVolumeGenerating(true)}>
+            <Sparkles />
+            AI 生成分卷
+          </button>
         </div>
         {items.map((x, i) => (
           <div className="block" key={x.id}>
@@ -273,8 +280,9 @@ export function Studio({
           <ChevronDown />
         </button>
         <button
-          className="icon danger"
+          className="danger deleteAction"
           aria-label="删除"
+          title="删除"
           onClick={() => {
             if (
               confirm(
@@ -289,6 +297,7 @@ export function Studio({
           }}
         >
           <Trash2 />
+          <span>删除</span>
         </button>
       </div>
     );
@@ -440,6 +449,20 @@ export function Studio({
           </>
         )}
         {s === 1 && <div className="panel">{editVolumes()}</div>}
+        {volumeGenerating && (
+          <VolumeGenerator
+            book={b}
+            lib={lib}
+            settings={() => settings(true)}
+            close={() => setVolumeGenerating(false)}
+            applied={(drafts) => {
+              drafts.forEach((draft) =>
+                b.volumes.push(volume(draft.title, draft.summary)),
+              );
+              update();
+            }}
+          />
+        )}
         {s === 2 && (
           <Planning
             book={b}

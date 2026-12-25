@@ -55,6 +55,11 @@ export const tasks = {
     "plan",
     "阅读所有分卷走向和章节大纲，只找出在每一卷的大纲中都明确出现、后续可能反复登场的人物姓名。排除地点、组织、物品、称谓和只出现一次的人物。",
   ],
+  volumeBatch: [
+    "批量生成分卷大纲",
+    "plan",
+    "根据全局设定和已有分卷方向，生成{{count}}卷完整的分卷大纲。每卷都要有独立的阶段目标、主要冲突、关键转折和卷末收束，卷与卷之间要递进衔接。",
+  ],
   volume: [
     "分卷大纲",
     "plan",
@@ -182,6 +187,7 @@ export const variables = {
   start: "起始章号",
   end: "结束章号",
   length: "大纲字数",
+  count: "卷数",
   chapter: "章名",
   outline: "章节大纲",
   value: "当前内容",
@@ -227,6 +233,7 @@ export type Target = {
   short?: number;
   extra?: string;
   character?: CharacterTarget;
+  count?: number;
   range?: { start: number; end: number; length: number };
 };
 export function compose(cfg: AIConfig, target: Target, instruction: string) {
@@ -262,6 +269,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     start: String(range?.start ?? ""),
     end: String(range?.end ?? ""),
     length: String(range?.length ?? ""),
+    count: String(target.count ?? ""),
     chapter: c?.title || "",
     outline: c?.summary || "",
     value,
@@ -371,7 +379,9 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
             : "")
         : task === "characterScan"
           ? '只输出 JSON 字符串数组，例如 ["沈砚","阿照"]。只保留在每一卷的大纲资料中都出现的人物姓名，不要输出地点、组织、物品、称谓或解释。'
-          : "只输出可以直接使用的中文文本，不要额外解释。";
+          : task === "volumeBatch"
+            ? '只输出按卷号升序排列的 JSON 数组，每项为 {"title":"分卷名","summary":"分卷大纲"}。严格返回指定卷数，每卷大纲不少于指定字数，不写章节。'
+            : "只输出可以直接使用的中文文本，不要额外解释。";
   const messages = [
     {
       role: "system",
@@ -458,4 +468,37 @@ export function parseCharacterCandidates(raw: string) {
     .filter((x, i, all) => all.indexOf(x) === i);
   if (!names.length) throw Error("没有找到跨卷重复角色。");
   return names;
+}
+
+export function parseVolumeBatch(
+  raw: string,
+  count: number,
+  minLength: number,
+) {
+  let data: unknown;
+  try {
+    data = JSON.parse(
+      raw.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, ""),
+    );
+  } catch {
+    throw Error("请重新生成，模型没有返回有效的分卷大纲。");
+  }
+  if (
+    !Array.isArray(data) ||
+    data.length !== count ||
+    data.some(
+      (x) =>
+        typeof x?.title !== "string" ||
+        !x.title.trim() ||
+        typeof x?.summary !== "string" ||
+        x.summary.trim().length < minLength,
+    )
+  )
+    throw Error(
+      "每卷都需要填写分卷名和不少于 " + minLength + " 字的分卷大纲。",
+    );
+  return data.map((x) => ({
+    title: x.title.trim(),
+    summary: x.summary.trim(),
+  }));
 }

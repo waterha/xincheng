@@ -10,7 +10,12 @@ import {
   characterInfo,
 } from "../src/characters.ts";
 import { book, item, migrateBook, restore } from "../src/model.ts";
-import { compose, config, parseCharacterCandidates } from "../src/writing.ts";
+import {
+  compose,
+  config,
+  parseCharacterCandidates,
+  parseVolumeBatch,
+} from "../src/writing.ts";
 
 const profile = {
   姓名: "白芷",
@@ -154,4 +159,29 @@ test("跨卷角色识别只返回 JSON 名单并要求规划阶段按跨卷条�
     ["沈砚", "阿照"],
   );
   assert.throws(() => parseCharacterCandidates("[]"));
+});
+
+test("分卷大纲生成会把卷数和最低字数带入提示并严格校验", () => {
+  const b = book("分卷", "悬疑", 0);
+  const cfg = config({ endpoint: "", model: "test" });
+  const result = compose(
+    cfg,
+    { book: b, task: "volumeBatch", field: "分卷大纲", value: "", count: 3 },
+    "",
+  );
+  assert.match(result.messages[0].content, /JSON 数组/);
+  assert.match(result.messages[1].content, /3卷/);
+  const summary = "字".repeat(1000);
+  assert.equal(
+    parseVolumeBatch(JSON.stringify([{ title: "一", summary }]), 1, 1000)[0]
+      .title,
+    "一",
+  );
+  assert.throws(() =>
+    parseVolumeBatch(
+      JSON.stringify([{ title: "一", summary: "太短" }]),
+      1,
+      1000,
+    ),
+  );
 });

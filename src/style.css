@@ -861,7 +861,28 @@ form > h3 {
   margin-top: 16px;
 }
 .actions {
-  gap: 0;
+  gap: 5px;
+  padding: 3px;
+  border: 1px solid #edf0ee;
+  border-radius: 9px;
+  background: #fff;
+}
+.deleteAction {
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #f0d2cd;
+  border-radius: 7px;
+  background: #fff7f5;
+  gap: 5px;
+  font-size: 12px;
+}
+.deleteAction:hover {
+  color: #a83d35;
+  background: #ffeae6;
+  border-color: #e8aaa2;
+}
+.deleteAction svg {
+  width: 15px;
 }
 details {
   padding: 16px 0;
@@ -1491,6 +1512,19 @@ dialog:has(.generator) {
 .generator .block textarea {
   margin-top: 10px;
 }
+.volumeFields {
+  display: grid;
+  gap: 10px;
+}
+.volumeFields label {
+  display: grid;
+  grid-template-columns: 125px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.volumeDraft textarea {
+  min-height: 150px;
+}
 .generator small {
   overflow-wrap: anywhere;
 }
@@ -1734,6 +1768,9 @@ dialog.wideDialog {
   }
   .compactAI {
     min-width: 23px;
+  }
+  .deleteAction span {
+    display: none;
   }
   .outlineEditor .row {
     gap: 4px;
