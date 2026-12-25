@@ -247,7 +247,13 @@ export function Studio({
               />
               {actions(items, x, i)}
             </div>
-            {text(x, "summary", "本卷走向", "本卷的主要事件、转折与收束…")}
+            {text(
+              x,
+              "summary",
+              "本卷走向",
+              "本卷的主要事件、转折与收束…",
+              14,
+            )}
           </div>
         ))}
       </>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Settings, Sparkles } from "lucide-react";
 import { Dialog } from "./Dialog";
-import { chars, type Book, type Library } from "./model";
+import type { Book, Library } from "./model";
 import {
   completion,
   compose,
@@ -28,7 +28,6 @@ export function VolumeGenerator({
   const [count, setCount] = useState(3);
   const [length, setLength] = useState(1500);
   const [prompt, setPrompt] = useState("");
-  const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, report] = useState("");
   const [busy, wait] = useState(false);
   const controller = useRef<AbortController | null>(null);
@@ -58,8 +57,8 @@ export function VolumeGenerator({
     length >= 1000;
   function dismiss() {
     if (
-      (busy || drafts.length) &&
-      !confirm("关闭后会放弃未采纳的分卷大纲，确定关闭？")
+      busy &&
+      !confirm("生成仍在进行，关闭会停止生成。确定关闭？")
     )
       return;
     controller.current?.abort();
@@ -78,23 +77,14 @@ export function VolumeGenerator({
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(120000)]),
       );
       if (ctrl.signal.aborted) return;
-      setDrafts(parseVolumeBatch(raw, count, length));
+      const generated = parseVolumeBatch(raw, count, length);
+      applied(generated);
+      close();
     } catch (e) {
       report(ctrl.signal.aborted ? "已停止生成。" : (e as Error).message);
     } finally {
       wait(false);
     }
-  }
-  function accept() {
-    if (
-      drafts.length !== count ||
-      drafts.some((x) => chars(x.summary) < length)
-    ) {
-      report("请补全每卷大纲，并确保每卷不少于 " + length + " 字。");
-      return;
-    }
-    applied(drafts);
-    close();
   }
   return (
     <Dialog title="AI 生成分卷大纲" close={dismiss}>
@@ -109,7 +99,7 @@ export function VolumeGenerator({
               max={20}
               step={1}
               value={count}
-              disabled={busy || !!drafts.length}
+              disabled={busy}
               onChange={(e) => setCount(Number(e.target.value))}
             />
           </label>
@@ -120,7 +110,7 @@ export function VolumeGenerator({
               min={1000}
               step={100}
               value={length}
-              disabled={busy || !!drafts.length}
+              disabled={busy}
               onChange={(e) => setLength(Number(e.target.value))}
             />
           </label>
@@ -160,39 +150,6 @@ export function VolumeGenerator({
             {request.references}
           </div>
         )}
-        {drafts.map((draft, index) => (
-          <div className="block volumeDraft" key={index}>
-            <div className="row between">
-              <b>第 {index + 1} 卷</b>
-              <small>{chars(draft.summary)} 字</small>
-            </div>
-            <input
-              aria-label={`第${index + 1}卷名`}
-              value={draft.title}
-              disabled={busy}
-              onChange={(e) =>
-                setDrafts(
-                  drafts.map((x, i) =>
-                    i === index ? { ...x, title: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-            <textarea
-              aria-label={`第${index + 1}卷大纲`}
-              rows={8}
-              value={draft.summary}
-              disabled={busy}
-              onChange={(e) =>
-                setDrafts(
-                  drafts.map((x, i) =>
-                    i === index ? { ...x, summary: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-          </div>
-        ))}
         {error && (
           <p className="danger" role="alert">
             {error}
@@ -206,11 +163,7 @@ export function VolumeGenerator({
           ) : (
             <>
               <button onClick={dismiss}>取消</button>
-              {drafts.length === count ? (
-                <button className="primary" onClick={accept}>
-                  采纳 {count} 卷大纲
-                </button>
-              ) : !request.profile.endpoint || !request.profile.model ? (
+              {!request.profile.endpoint || !request.profile.model ? (
                 <button className="primary" onClick={settings}>
                   配置模型
                 </button>

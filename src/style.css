@@ -92,6 +92,9 @@ textarea {
   line-height: 1.85;
   vertical-align: top;
 }
+textarea[aria-label="本卷走向"] {
+  min-height: clamp(280px, 42vh, 520px);
+}
 input::placeholder,
 textarea::placeholder {
   color: #99a29e;
