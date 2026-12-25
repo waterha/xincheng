@@ -132,15 +132,6 @@ export function OutlineGenerator({
   }
   function accept() {
     if (!complete || busy) return;
-    if (
-      overlap &&
-      !confirm(
-        "将更新 " +
-          overlap +
-          " 个已有章节的章名与大纲，正文和历史版本会保留。确定采纳？",
-      )
-    )
-      return;
     try {
       const chapter = applyOutlines(book, v, range, drafts);
       close();
@@ -181,7 +172,7 @@ export function OutlineGenerator({
             {overlap > 0 && (
               <p className="warning">
                 范围包含 {overlap}{" "}
-                个已有章节，采纳前会再次确认。正文、纪要和历史版本将保留。
+                个已有章节，写入后会更新章名和大纲，正文、纪要和历史版本将保留。
               </p>
             )}
             {shifts && (
@@ -323,7 +314,7 @@ export function OutlineGenerator({
               <button onClick={dismiss}>取消</button>
               {complete ? (
                 <button className="primary" onClick={accept}>
-                  采纳 {count} 章大纲
+                  写入 {count} 章大纲
                 </button>
               ) : !profile.model || !profile.endpoint ? (
                 <button className="primary" onClick={settings}>

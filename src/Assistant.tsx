@@ -118,13 +118,7 @@ export function Assistant({
   }
   function acceptProfile(onlyEmpty: boolean) {
     if ("applyProfile" in req) {
-      if (
-        !preview ||
-        (!onlyEmpty &&
-          req.value &&
-          !confirm("用建议稿替换当前角色的全部资料？"))
-      )
-        return;
+      if (!preview) return;
       req.applyProfile(preview, onlyEmpty);
       close();
     }
@@ -141,10 +135,9 @@ export function Assistant({
       }
     }
     if (req.short && (result.length > req.short || /[\r\n]/.test(result))) {
-      setError("请将建议编辑为一行，最多 " + req.short + " 个字符。");
+      setError("请将生成内容编辑为一行，最多 " + req.short + " 个字符。");
       return;
     }
-    if (!append && req.value && !confirm("用建议稿替换当前字段？")) return;
     req.change(
       append ? [req.value, result].filter(Boolean).join("\n") : result,
     );
@@ -231,7 +224,7 @@ export function Assistant({
         )}
         {out && (
           <label>
-            {review ? "审稿意见" : "建议稿"}
+            {review ? "审稿意见" : "生成内容"}
             <textarea
               rows={8}
               value={out}
@@ -256,7 +249,7 @@ export function Assistant({
                   ? "重新生成"
                   : "applyProfile" in req
                     ? "生成角色"
-                    : "生成建议"}
+                    : "生成内容"}
               </button>
               {preview && "applyProfile" in req && req.hasBlanks && (
                 <button className="outline" onClick={() => acceptProfile(true)}>
@@ -282,7 +275,7 @@ export function Assistant({
                       setError("");
                     }}
                   >
-                    按建议修稿
+                    按审稿意见修稿
                   </button>
                 ) : (
                   <>

@@ -722,7 +722,7 @@ export function Studio({
       {versions && c && (
         <Dialog title="章节版本" close={() => showVersions(false)}>
           <p className="muted">
-            保留最近 10 份正文。采纳 AI 建议和恢复旧稿前，会自动保存当前正文。
+            保留最近 10 份正文。应用 AI 生成内容和恢复旧稿前，会自动保存当前正文。
           </p>
           <button
             className="outline"
