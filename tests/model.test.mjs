@@ -7,7 +7,6 @@ import {
   snapshot,
   book,
   volume,
-  arc,
   chapter,
   current,
   chapters,
@@ -20,26 +19,20 @@ function sample() {
   const b = book("归途", "科幻", 1);
   const v = volume("木星"),
     w = volume("地球");
-  const a = arc("通信"),
-    d = arc("登陆"),
-    e = arc("尾声");
-  a.chapters = [chapter("失联", "　　四 月\n"), chapter("信标", "圆。")];
-  d.chapters = [chapter("回家", "风")];
-  v.arcs = [a];
-  w.arcs = [d, e];
+  v.chapters = [chapter("失联", "　　四 月\n"), chapter("信标", "圆。")];
+  w.chapters = [chapter("回家", "风")];
   b.volumes = [v, w];
   b.volume = w.id;
-  b.arc = d.id;
-  b.chapter = d.chapters[0].id;
+  b.chapter = w.chapters[0].id;
   b.step = 3;
   b.rules = "第三人称";
   b.tasks[1] = true;
   return b;
 }
 function json(b) {
-  return JSON.stringify({ format: "xincheng-1", book: b });
+  return JSON.stringify({ format: "xincheng-2", book: b });
 }
-test("卷篇顺序决定全书章号，正文统计排除空白与标题", () => {
+test("卷内顺序决定全书章号，正文统计排除空白与标题", () => {
   const b = sample();
   assert.equal(words(b), 5);
   assert.deepEqual(
@@ -48,7 +41,7 @@ test("卷篇顺序决定全书章号，正文统计排除空白与标题", () =>
   );
   assert.match(
     manuscript(b),
-    /第一卷 木星.*第一篇 通信.*第一章 失联.*第二章 信标.*第二卷 地球.*第三章 回家/s,
+    /第一卷 木星.*第一章 失联.*第二章 信标.*第二卷 地球.*第三章 回家/s,
   );
   b.volumes.reverse();
   assert.match(manuscript(b), /第一章 回家.*第三章 信标/s);
@@ -65,10 +58,9 @@ test("导入保留写作位置、设定与校对进度，副本使用独立标�
   assert.equal(copy.rules, b.rules);
   assert.equal(manuscript(copy), manuscript(b));
 });
-test("删除篇目后选中同卷第一篇，可以从空篇开始", () => {
+test("删除唯一章节后可以从空卷开始", () => {
   const b = sample();
-  b.volumes[1].arcs.shift();
-  assert.equal(current(b).a.title, "尾声");
+  b.volumes[1].chapters.shift();
   assert.equal(current(b).c, undefined);
   b.volumes = [];
   assert.equal(current(b).v, undefined);
@@ -128,23 +120,18 @@ test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续",
   b.volumes[1].summary = "回家";
   assert.equal(workflow(b).limit, 2);
 });
-test("所有卷篇都有完整的章节大纲才解锁正文，每章都写完才能进入完结", () => {
+test("所有卷都有完整的章节大纲才解锁正文，每章都写完才能进入完结", () => {
   const b = configured();
   const first = volume("启程", "出发"),
     last = volume("归途", "回家");
   b.volumes = [first, last];
-  first.arcs.push(arc("起飞", "离地"));
-  assert.equal(workflow(b).limit, 2);
-  last.arcs.push(arc("重逢", "　"));
-  assert.equal(workflow(b).limit, 2);
-  last.arcs[0].summary = "团聚";
   assert.equal(workflow(b).limit, 2);
   const start = chapter("离家", "我走了。");
   start.summary = "告别家人";
-  first.arcs[0].chapters.push(start);
+  first.chapters.push(start);
   assert.equal(workflow(b).limit, 2);
   const c = chapter("", "  ");
-  last.arcs[0].chapters.push(c);
+  last.chapters.push(c);
   assert.equal(workflow(b).limit, 2);
   c.summary = "从车站回家";
   assert.equal(workflow(b).limit, 2);
@@ -152,9 +139,9 @@ test("所有卷篇都有完整的章节大纲才解锁正文，每章都写完�
   assert.equal(workflow(b).limit, 3);
   c.body = "我回来了。";
   assert.equal(workflow(b).limit, 4);
-  first.arcs.push(arc());
+  first.chapters.push(chapter());
   assert.equal(workflow(b).limit, 2);
-  first.arcs.pop();
+  first.chapters.pop();
   assert.equal(workflow(b).limit, 4);
 });
 test("旧备份保留原稿，已完结标识和上次打开的位置无法绕过规划", () => {
@@ -163,15 +150,18 @@ test("旧备份保留原稿，已完结标识和上次打开的位置无法绕�
   b.done = true;
   b.outline = "旧稿梗概";
   b.volumes = [volume("归途", "回家")];
-  const a = arc("重逢", "");
-  a.chapters.push(chapter("回家", "我回来了。"));
+  const a = {
+    ...item("重逢", "家人团聚"),
+    chapters: [chapter("回家", "我回来了。")],
+  };
+  delete b.volumes[0].chapters;
   b.volumes[0].arcs = [a];
-  const saved = restore(json(b));
+  const saved = restore(JSON.stringify({ format: "xincheng-1", book: b }));
   assert.equal(resumeStep(saved), 2);
   assert.equal(saved.outline, b.outline);
-  assert.equal(manuscript(saved), manuscript(b));
-  saved.volumes[0].arcs[0].summary = "家人团聚";
+  assert.match(manuscript(saved), /我回来了/);
+  assert.match(saved.volumes[0].legacyNotes, /重逢：家人团聚/);
   assert.equal(resumeStep(saved), 2);
-  saved.volumes[0].arcs[0].chapters[0].summary = "回家与父母团聚";
+  saved.volumes[0].chapters[0].summary = "回家与父母团聚";
   assert.equal(resumeStep(saved), 4);
 });

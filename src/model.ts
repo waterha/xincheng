@@ -26,8 +26,7 @@ export type Chapter = Item & {
   checked: boolean;
   versions: { date: number; body: string }[];
 };
-export type Arc = Item & { chapters: Chapter[] };
-export type Volume = Item & { arcs: Arc[] };
+export type Volume = Item & { chapters: Chapter[]; legacyNotes?: string };
 export type Book = {
   id: string;
   title: string;
@@ -48,7 +47,6 @@ export type Book = {
   trash: boolean;
   step: number;
   volume: string;
-  arc: string;
   chapter: string;
 };
 export type Note = { id: string; title: string; body: string };
@@ -79,14 +77,29 @@ export function snapshot(c: Chapter) {
   c.versions.unshift({ body: c.body, date: Date.now() });
   c.versions.length = Math.min(c.versions.length, 10);
 }
-export const arc = (title = "", summary = ""): Arc => ({
+export const volume = (title = "", summary = ""): Volume => ({
   ...item(title, summary),
   chapters: [],
 });
-export const volume = (title = "", summary = ""): Volume => ({
-  ...item(title, summary),
-  arcs: [],
-});
+// Collapse pre-v2 groups without changing chapter IDs, order, or manuscript text.
+export function migrateBook(b: Book) {
+  for (const v of b.volumes) {
+    if (Array.isArray(v.chapters)) continue;
+    const old = v as Volume & { arcs: (Item & { chapters: Chapter[] })[] };
+    if (!Array.isArray(old.arcs)) throw Error("缺少卷内章节");
+    v.chapters = old.arcs.flatMap((group) => {
+      if (!Array.isArray(group.chapters)) throw Error("缺少章节");
+      return group.chapters;
+    });
+    v.legacyNotes = old.arcs
+      .map((group) => [group.title, group.summary].filter(Boolean).join("："))
+      .filter(Boolean)
+      .join("\n\n");
+    Reflect.deleteProperty(v, "arcs");
+  }
+  Reflect.deleteProperty(b, "arc");
+  return b;
+}
 export function book(title: string, genre: string, cover: number): Book {
   return {
     id: uid(),
@@ -106,13 +119,11 @@ export function book(title: string, genre: string, cover: number): Book {
     trash: false,
     step: 0,
     volume: "",
-    arc: "",
     chapter: "",
   };
 }
 export const chars = (s: string) => s.replace(/\s/g, "").length;
-export const chapters = (b: Book) =>
-  b.volumes.flatMap((v) => v.arcs.flatMap((a) => a.chapters));
+export const chapters = (b: Book) => b.volumes.flatMap((v) => v.chapters);
 export const words = (b: Book) =>
   chapters(b).reduce((n, c) => n + chars(c.body), 0);
 export const fmt = (n: number) => n.toLocaleString("en-US");
@@ -149,18 +160,21 @@ export const label = (index: number, unit: string, title: string) =>
   "第" + num(index + 1) + unit + (title ? " " + title : "");
 export function current(b: Book) {
   const v = b.volumes.find((v) => v.id === b.volume) ?? b.volumes[0];
-  const a = v?.arcs.find((a) => a.id === b.arc) ?? v?.arcs[0];
-  const c = a?.chapters.find((c) => c.id === b.chapter) ?? a?.chapters[0];
-  return { v, a, c };
+  const c = v?.chapters.find((c) => c.id === b.chapter) ?? v?.chapters[0];
+  return { v, c };
 }
 export const described = (item: Item) =>
   !!item.title.trim() && !!item.summary.trim();
 export const planned = (v: Volume) =>
-  v.arcs.length > 0 && v.arcs.every(arcPlanned);
-export function arcPlanned(a: Arc) {
-  return described(a) && a.chapters.length > 0 && a.chapters.every(described);
+  v.chapters.length > 0 && v.chapters.every(described);
+export function firstNumber(book: Book, v: Volume) {
+  const index = book.volumes.indexOf(v);
+  if (index < 0) throw Error("分卷不存在");
+  return (
+    1 +
+    book.volumes.slice(0, index).reduce((sum, x) => sum + x.chapters.length, 0)
+  );
 }
-
 // Derive access from the current manuscript so deletions, reordering and restored
 // backups cannot leave stale completion flags behind.
 export function workflow(b: Book) {
@@ -187,21 +201,14 @@ export function workflow(b: Book) {
       hint:
         "还有 " +
         remaining +
-        " 卷待规划。每卷至少一篇，每篇至少一章。请补全篇名、走向、章节标题与章节大纲",
+        " 卷待规划。每卷至少一章，请补全章节名和章节大纲。",
     };
-  for (const [i, v] of b.volumes.entries()) {
-    for (const [j, a] of v.arcs.entries()) {
-      if (!a.chapters.length || a.chapters.some((c) => !c.body.trim()))
-        return {
-          limit: 3,
-          hint:
-            label(i, "卷", "") +
-            " · " +
-            label(j, "篇", a.title) +
-            " 还缺正文。每篇至少一章，所有章节都需要写入正文",
-        };
-    }
-  }
+  const incomplete = chapters(b).findIndex((c) => !c.body.trim());
+  if (incomplete !== -1)
+    return {
+      limit: 3,
+      hint: label(incomplete, "章", "") + " 还缺正文。所有章节都需要写入正文",
+    };
   return { limit: 4, hint: "" };
 }
 export function resumeStep(b: Book) {
@@ -212,10 +219,7 @@ export function manuscript(b: Book) {
   let i = 0;
   b.volumes.forEach((v, vi) => {
     parts.push(label(vi, "卷", v.title));
-    v.arcs.forEach((a, ai) => {
-      parts.push(label(ai, "篇", a.title));
-      a.chapters.forEach((c) => parts.push(label(i++, "章", c.title), c.body));
-    });
+    v.chapters.forEach((c) => parts.push(label(i++, "章", c.title), c.body));
   });
   return parts.join("\n\n");
 }
@@ -232,12 +236,12 @@ export function download(name: string, content: string) {
 export const backup = (b: Book) =>
   download(
     b.title + ".json",
-    JSON.stringify({ format: "xincheng-1", book: b }, null, 2),
+    JSON.stringify({ format: "xincheng-2", book: b }, null, 2),
   );
 // Import only the known fields and regenerate ids so backups open as independent copies.
 export function restore(text: string) {
   const data = JSON.parse(text);
-  if (data?.format !== "xincheng-1") throw Error();
+  if (!["xincheng-1", "xincheng-2"].includes(data?.format)) throw Error();
   function read<T extends object>(sample: T, obj: Record<string, unknown>) {
     for (const [k, val] of Object.entries(sample)) {
       if (k === "id" || Array.isArray(val)) continue;
@@ -246,7 +250,7 @@ export function restore(text: string) {
     }
     return sample;
   }
-  const src: Book = data.book;
+  const src = migrateBook(data.book);
   const b = read(book("", "", 0), data.book);
   if (
     !b.title.trim() ||
@@ -263,19 +267,15 @@ export function restore(text: string) {
   b.volumes = src.volumes.map((x) => {
     const v = read(volume(), x);
     if (x.id === src.volume) b.volume = v.id;
-    v.arcs = x.arcs.map((y) => {
-      const a = read(arc(), y);
-      if (y.id === src.arc) b.arc = a.id;
-      a.chapters = y.chapters.map((z) => {
-        const c = read(chapter(), z);
-        if (typeof z.memo === "string") c.memo = z.memo;
-        c.versions = (z.versions ?? [])
-          .slice(0, 10)
-          .map((entry) => read({ body: "", date: 0 }, entry));
-        if (z.id === src.chapter) b.chapter = c.id;
-        return c;
-      });
-      return a;
+    if (typeof x.legacyNotes === "string") v.legacyNotes = x.legacyNotes;
+    v.chapters = x.chapters.map((z) => {
+      const c = read(chapter(), z);
+      if (typeof z.memo === "string") c.memo = z.memo;
+      c.versions = (z.versions ?? [])
+        .slice(0, 10)
+        .map((entry) => read({ body: "", date: 0 }, entry));
+      if (z.id === src.chapter) b.chapter = c.id;
+      return c;
     });
     return v;
   });

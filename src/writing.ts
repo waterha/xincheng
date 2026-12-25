@@ -1,4 +1,11 @@
-import { chapters, current, label, type Book, type Library } from "./model.ts";
+import {
+  chapters,
+  current,
+  label,
+  firstNumber,
+  type Book,
+  type Library,
+} from "./model.ts";
 
 export const stages = {
   plan: "规划",
@@ -35,20 +42,15 @@ export const tasks = {
     "plan",
     "为{{field}}规划起因、目标、主要转折与结局，承接其他卷，不逐章罗列。",
   ],
-  arc: [
-    "篇目走向",
-    "plan",
-    "在{{volume}}内分配本篇的冲突和进展，写出篇末局势的变化。",
-  ],
   blueprint: [
     "章节大纲",
     "plan",
     "为{{chapter}}拟一份可直接用于写作的大纲，交代出场人物、目标、场景、冲突、转折和结尾悬念。避免提前写后续情节。若已有正文，优先依据正文提炼大纲。",
   ],
   batch: [
-    "批量规划章节",
+    "批量生成章节大纲",
     "plan",
-    "按{{arc}}的走向拆分连续的章节。衔接已有篇章，避免重复。按作者要求决定章数，未指定时生成三章。",
+    "根据{{volume}}的本卷走向，生成第{{start}}章至第{{end}}章的章节名和章节大纲，每章大纲约{{length}}字。衔接前后情节，逐章安排人物选择、冲突和转折。",
   ],
   draft: [
     "章节正文",
@@ -73,7 +75,7 @@ export const tasks = {
   ending: [
     "收尾笔记",
     "finish",
-    "根据各卷篇章及其纪要，列出主线结局、人物归宿和需要回查的细节。",
+    "根据各卷章节及其纪要，列出主线结局、人物归宿和需要回查的细节。",
   ],
   note: ["灵感笔记", "plan", "把灵感扩展为具体的故事片段、对话或情节可能性。"],
 } as const;
@@ -149,7 +151,9 @@ export const variables = {
   genre: "类型",
   field: "目标字段",
   volume: "卷名",
-  arc: "篇名",
+  start: "起始章号",
+  end: "结束章号",
+  length: "大纲字数",
   chapter: "章名",
   outline: "章节大纲",
   value: "当前内容",
@@ -191,24 +195,28 @@ export type Target = {
   book?: Book;
   short?: number;
   extra?: string;
+  range?: { start: number; end: number; length: number };
 };
 export function compose(cfg: AIConfig, target: Target, instruction: string) {
   const { book: b, task, field, value, short, extra } = target;
   const resolved = resolve(cfg, b?.id, task),
     { template, skill } = resolved;
-  const { v, a, c } = b
-    ? current(b)
-    : { v: undefined, a: undefined, c: undefined };
+  const v = b ? current(b).v : undefined;
+  const c = b && task !== "batch" ? current(b).c : undefined;
+  const first = b && v ? firstNumber(b, v) : 1;
+  const range = target.range;
   const all = b ? chapters(b) : [],
     index = c ? all.indexOf(c) : -1,
-    prev = all[index - 1];
+    prev = all[range ? range.start - 2 : index - 1];
   const writing = ["draft", "review", "revise", "memo"].includes(task);
   const vars: Record<keyof typeof variables, string> = {
     title: b?.title || "未命名",
     genre: b?.genre || "未定",
     field,
     volume: v?.title || "",
-    arc: a?.title || "",
+    start: String(range?.start ?? ""),
+    end: String(range?.end ?? ""),
+    length: String(range?.length ?? ""),
     chapter: c?.title || "",
     outline: c?.summary || "",
     value,
@@ -227,9 +235,8 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     角色: b?.cast.map((x) => [x.title, x.summary]),
     分卷: b?.volumes.map((x) => [x.title, x.summary]),
     当前卷: v?.title,
-    当前篇: a?.title,
-    分篇: v?.arcs.map((x) => [x.title, x.summary]),
-    本篇章节: a?.chapters.map((x) => [x.title, x.summary]),
+    本卷走向: v?.summary,
+    本卷章节: v?.chapters.map((x, i) => [first + i, x.title, x.summary]),
     当前章: c && label(index, "章", c.title),
     章节大纲: c?.summary,
     前章纪要: prev?.memo,
@@ -248,7 +255,18 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
   const format = short
     ? "仅返回一个不含换行、引号和说明的结果，最多" + short + "个字符。"
     : task === "batch"
-      ? '只输出 JSON 数组，每项为 {"title":"不含编号的章名","summary":"章节大纲"}，最多 30 项。'
+      ? '只输出按章号升序排列的 JSON 数组，每项为 {"number":章号整数,"title":"不含编号的章节名","summary":"章节大纲"}。' +
+        (range
+          ? "依据当前卷的走向，仅生成第 " +
+            range.start +
+            " 章至第 " +
+            range.end +
+            " 章（含首尾），严格返回 " +
+            (range.end - range.start + 1) +
+            " 项，每章大纲约 " +
+            range.length +
+            " 字，字数不含章名，不写正文。"
+          : "")
       : "只输出可以直接使用的中文文本，不要额外解释。";
   const messages = [
     {
@@ -273,7 +291,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
   ];
   return { ...resolved, messages };
 }
-export function parseBatch(raw: string) {
+export function parseBatch(raw: string, start?: number, end?: number) {
   let items: unknown;
   try {
     items = JSON.parse(
@@ -295,6 +313,19 @@ export function parseBatch(raw: string) {
     )
   )
     throw Error("需要 1 至 30 章，每章需有 title 和 summary");
+  if (start !== undefined && end !== undefined) {
+    const count = end - start + 1;
+    if (items.length !== count)
+      throw Error(
+        "要求生成 " + count + " 章，模型返回 " + items.length + " 章。请重试。",
+      );
+    if (
+      items.some(
+        (x, i) => x.number !== undefined && Number(x.number) !== start + i,
+      )
+    )
+      throw Error("模型返回的章号与请求范围不符，请重试。");
+  }
   return items.map((x) => ({
     title: String(x.title).trim(),
     summary: String(x.summary).trim(),

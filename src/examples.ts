@@ -1,12 +1,4 @@
-import {
-  book,
-  item,
-  volume,
-  arc,
-  chapter,
-  checks,
-  type Library,
-} from "./model";
+import { book, item, volume, chapter, checks, type Library } from "./model";
 export function examples(): Library {
   const a = book("雾隐长安", "悬疑", 0);
   a.rules =
@@ -26,11 +18,7 @@ export function examples(): Library {
     "长安夜雨",
     "从漕船现身到找到地下水道的入口，沈砚与阿照决定结伴查案。",
   );
-  const p = arc(
-    "雾中来客",
-    "验船时发现灯盏的异样，沈砚循迹前往东市，阿照指出灯油出自宫中。",
-  );
-  p.chapters = [
+  v.chapters = [
     chapter(
       "夜半归舟",
       `　　那艘船回来的时候，长安城的更鼓刚刚敲过三声。
@@ -61,33 +49,36 @@ export function examples(): Library {
 　　那人把灯搁在柜上。阿照只看了一眼，便转身关上了刚刚打开的铺门。`,
     ),
   ];
-  v.arcs = [p, arc("暗渠", "二人从灯座的花纹中辨出旧水道的走向。")];
   const festival = volume("上元灯火", "追查漕粮去向，在灯会之夜还原真相。");
-  festival.arcs = [
-    arc("灯下旧账", "阿照在灯架上发现旧账，沈砚查明运粮船失踪的缘由。"),
-    arc("万家灯明", "上元之夜，沈砚在众人面前还原父亲最后一次押船的经过。"),
+  festival.chapters = [
+    {
+      ...chapter("灯下旧账"),
+      summary: "阿照在灯架上发现旧账，沈砚查明运粮船失踪的缘由。",
+    },
+    {
+      ...chapter("万家灯明"),
+      summary: "上元之夜，沈砚在众人面前还原父亲最后一次押船的经过。",
+    },
   ];
-  p.chapters[0].summary =
+  v.chapters[0].summary =
     "更鼓三响，沈砚在永安渠遇到逆流而上的旧船，认出十年前父亲登上的船。";
-  p.chapters[1].summary = "沈砚登船查验，发现父亲的旧物和一枚不合年代的铜钱。";
-  p.chapters[2].summary = "沈砚到东市找灯匠。阿照一眼认出灯的来历，随即关门。";
-  for (const entry of [v.arcs[1], ...festival.arcs]) {
-    const c = chapter(entry.title);
-    c.summary = entry.summary;
-    entry.chapters.push(c);
-  }
+  v.chapters[1].summary = "沈砚登船查验，发现父亲的旧物和一枚不合年代的铜钱。";
+  v.chapters[2].summary = "沈砚到东市找灯匠。阿照一眼认出灯的来历，随即关门。";
+  v.chapters.push({
+    ...chapter("暗渠"),
+    summary: "二人从灯座的花纹中辨出旧水道的走向。",
+  });
   a.volumes = [v, festival];
   a.step = 3;
-  a.chapter = p.chapters[2].id;
+  a.chapter = v.chapters[2].id;
   a.modified -= 600000;
   const b = book("星海回响", "科幻", 1);
   b.rules = "用第三人称写作，注意深空观测的科学细节。";
   b.background = "返航前夕，观测员收到了来自未来的呼救。";
   b.world = "人类最后的深空站环绕一颗海洋行星运行。海水可以储存声波。";
   b.cast = [item("林遥", "深空站最后一位值班员，计划在明天返航。")];
-  const s = volume("潮汐", "在撤离前确认信号的来源。"),
-    t = arc("来电", "林遥在离站前收到自己的声音。");
-  t.chapters = [
+  const s = volume("潮汐", "在撤离前确认信号的来源。");
+  s.chapters = [
     chapter(
       "第七次日出",
       `　　今天的第七次日出，林遥收到了一条来自海底的消息。
@@ -97,8 +88,7 @@ export function examples(): Library {
 　　声纹比对完成。屏幕上跳出了她自己的名字。`,
     ),
   ];
-  t.chapters[0].summary = t.summary;
-  s.arcs = [t];
+  s.chapters[0].summary = "林遥在离站前收到自己的声音。";
   b.volumes = [s];
   b.step = 2;
   b.modified -= 10800000;
@@ -107,9 +97,8 @@ export function examples(): Library {
   c.world = "沿海小城，旧校舍外有一条直通海边的坡道。";
   c.background = "一封迟到多年的信，让两个朋友在故乡重逢。";
   c.cast = [item("我", "回到故乡的毕业生，与旧友有一个十年之约。")];
-  const d = volume("海风", "回到离开多年的小城。"),
-    e = arc("重逢", "信中约定的那一天，两个人都来了。");
-  e.chapters = [
+  const d = volume("海风", "回到离开多年的小城。");
+  d.chapters = [
     chapter(
       "八月的最后一天",
       `　　邮差把信交给我的时候，外婆种的三角梅刚好爬过了二楼的窗台。
@@ -123,9 +112,8 @@ export function examples(): Library {
 　　她拧开汽水递给我。落日沉进海里，橘子味的气泡噼里啪啦地炸开。我们肩并肩坐下，像昨天刚放学那样。`,
     ),
   ];
-  e.chapters[0].summary = e.summary;
-  e.chapters[0].checked = true;
-  d.arcs = [e];
+  d.chapters[0].summary = "信中约定的那一天，两个人都来了。";
+  d.chapters[0].checked = true;
   c.volumes = [d];
   c.step = 4;
   c.modified -= 172800000;

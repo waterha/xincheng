@@ -41,6 +41,7 @@ import {
   backup,
   restore,
   resumeStep,
+  migrateBook,
   workflow,
   current,
   label,
@@ -76,6 +77,7 @@ function App({ lib }: { lib: Library }) {
     [search, setSearch] = useState(""),
     [list, setList] = useState(false),
     [order, setOrder] = useState("modified");
+  const [modelSetup, setModelSetup] = useState(false);
   const [active, setActive] = useState<Book>(),
     [edit, setEdit] = useState<Book | null>(),
     [menu, setMenu] = useState<Book>(),
@@ -224,7 +226,10 @@ function App({ lib }: { lib: Library }) {
           save={save}
           back={() => history.back()}
           status={status}
-          settings={() => setPrefs(true)}
+          settings={(models = false) => {
+            setModelSetup(models);
+            setPrefs(true);
+          }}
           edit={() => setEdit(active)}
         />
       ) : (
@@ -640,8 +645,11 @@ function App({ lib }: { lib: Library }) {
         <Preferences
           lib={lib}
           book={active ?? edit ?? undefined}
-          initial={request ? 1 : 0}
-          close={() => setPrefs(false)}
+          initial={request || modelSetup ? 1 : 0}
+          close={() => {
+            setModelSetup(false);
+            setPrefs(false);
+          }}
           save={save}
         />
       )}
@@ -720,7 +728,17 @@ const root = createRoot(document.getElementById("root")!);
 get<Stored>(key)
   .then((stored) => {
     revision = stored?.revision ?? "";
-    root.render(<App lib={stored?.lib ?? examples()} />);
+    const lib = stored?.lib ?? examples();
+    lib.books.forEach(migrateBook);
+    if (lib.ai)
+      for (const scope of [lib.ai.global, ...Object.values(lib.ai.books)])
+        for (const tpl of Object.values(scope.templates))
+          if (tpl)
+            tpl.guidance = tpl.guidance.replace(
+              /\{\{\s*arc\s*\}\}/g,
+              "{{volume}}",
+            );
+    root.render(<App lib={lib} />);
   })
   .catch(() =>
     root.render(<p>无法读取本地书库，请允许浏览器使用 IndexedDB 后刷新。</p>),

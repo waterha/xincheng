@@ -21,7 +21,10 @@ export function Dialog({
     <dialog
       className={wide ? "wideDialog" : undefined}
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}

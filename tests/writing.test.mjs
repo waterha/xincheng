@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { book, volume, arc, chapter } from "../src/model.ts";
+import { book, volume, chapter } from "../src/model.ts";
 import {
   resolve,
   compose,
@@ -15,15 +15,13 @@ import { bundleSkill } from "../src/skills.ts";
 
 function setup() {
   const b = book("归途", "科幻", 1);
-  const v = volume("归航", "归家"),
-    a = arc("启程", "离开");
+  const v = volume("归航", "归家");
   b.volumes.push(v);
-  v.arcs.push(a);
   const prev = chapter("别离", "前文末尾"),
     c = chapter("过桥", "写好的正文");
   prev.memo = "上章纪要";
   c.summary = "桥上看见船只";
-  a.chapters = [prev, c];
+  v.chapters = [prev, c];
   b.chapter = c.id;
   const cfg = {
     global: emptyScope(),

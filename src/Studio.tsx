@@ -23,7 +23,6 @@ import {
   type Library,
   type Item,
   type Volume,
-  type Arc,
   type Chapter,
   snapshot,
   checks,
@@ -31,7 +30,6 @@ import {
   workflow,
   planned,
   described,
-  arcPlanned,
   genres,
   volume,
   item,
@@ -52,7 +50,6 @@ const fieldTasks: Record<string, Task> = {
   世界观: "world",
   角色小传: "character",
   本卷走向: "volume",
-  本篇走向: "arc",
   章节大纲: "blueprint",
   收尾笔记: "ending",
 };
@@ -64,7 +61,7 @@ type Props = {
   save: () => void;
   back: () => void;
   status: string;
-  settings: () => void;
+  settings: (models?: boolean) => void;
   edit: () => void;
 };
 const titles = ["作品设定", "全书大纲", "章节规划", "正文创作", "收尾与通读"];
@@ -81,14 +78,13 @@ export function Studio({
     [reading, setReading] = useState(b.done && b.step === 4),
     [versions, showVersions] = useState(false),
     [preview, selectVersion] = useState(0);
-  const { v, a, c } = current(b),
+  const { v, c } = current(b),
     all = chapters(b),
     idx = all.indexOf(c),
     { limit, hint } = workflow(b),
     s = Math.min(limit, b.step),
     indices = new Map(all.map((ch, i) => [ch, i]));
-  const vi = b.volumes.indexOf(v),
-    ai = v?.arcs.indexOf(a);
+  const vi = b.volumes.indexOf(v);
   useEffect(() => {
     function esc(e: KeyboardEvent) {
       if (e.key === "Escape") setFocus(false);
@@ -105,11 +101,9 @@ export function Studio({
     if (i > limit) return;
     if (i === 2 && s < 2) {
       const first = b.volumes.find((x) => !planned(x)) ?? b.volumes[0];
-      const entry = first.arcs.find((y) => !arcPlanned(y)) ?? first.arcs[0];
       choose(
         first,
-        entry,
-        entry?.chapters.find((z) => !described(z)),
+        first.chapters.find((x) => !described(x)),
       );
     }
     if (i === 3 && s < 3 && all.every((x) => !x.body.trim()))
@@ -131,21 +125,19 @@ export function Studio({
       <ArrowRight />
     </button>
   );
-  function choose(v: Volume, a?: Arc, c?: Chapter) {
+  function choose(v: Volume, c?: Chapter) {
     b.volume = v.id;
-    b.arc = a?.id || "";
     b.chapter = c?.id || "";
     save();
   }
-  function write(v: Volume, a: Arc, c?: Chapter) {
+  function write(v: Volume, c: Chapter) {
     if (limit < 3) return;
-    choose(v, a, c);
+    choose(v, c);
     go(3);
   }
   function jump(next: Chapter) {
     for (const x of b.volumes)
-      for (const y of x.arcs)
-        if (y.chapters.includes(next)) return write(x, y, next);
+      if (x.chapters.includes(next)) return write(x, next);
   }
   function text<K extends string>(
     obj: Record<K | "title", string>,
@@ -251,8 +243,8 @@ export function Studio({
   }
   function actions<T extends Item>(items: T[], x: T, i: number) {
     const move = (j: number) => {
-      const { v, a, c } = current(b);
-      if (v) choose(v, a, c);
+      const { v, c } = current(b);
+      if (v) choose(v, c);
       items.splice(i, 1);
       items.splice(j, 0, x);
       update();
@@ -341,7 +333,11 @@ export function Studio({
         >
           <Download />
         </button>
-        <button className="icon" aria-label="偏好设置" onClick={settings}>
+        <button
+          className="icon"
+          aria-label="偏好设置"
+          onClick={() => settings()}
+        >
           <Settings />
         </button>
       </header>
@@ -479,16 +475,16 @@ export function Studio({
             update={update}
             controls={actions}
             summary={(entry) =>
-              "chapters" in entry
-                ? text(entry, "summary", "本篇走向", "本篇如何推进故事？", 3)
-                : text(
-                    entry,
-                    "summary",
-                    "章节大纲",
-                    "本章出场人物、目标、冲突与转折、结尾悬念…",
-                    6,
-                  )
+              text(
+                entry,
+                "summary",
+                "章节大纲",
+                "本章出场人物、目标、冲突与转折、结尾悬念…",
+                8,
+              )
             }
+            lib={lib}
+            settings={() => settings(true)}
           />
         )}
         {s === 3 &&
@@ -502,32 +498,20 @@ export function Studio({
                 {b.volumes.map((x, i) => (
                   <div key={x.id}>
                     <b>{label(i, "卷", x.title)}</b>
-                    {x.arcs.map((y, j) => (
-                      <div key={y.id}>
-                        <button
-                          className={"branch" + (a === y ? " link" : "")}
-                          onClick={() => choose(x, y)}
-                        >
-                          {label(j, "篇", y.title)}
-                        </button>
-                        {y.chapters.map((z) => (
-                          <button
-                            key={z.id}
-                            className={"leaf" + (z === c ? " active" : "")}
-                            onClick={() => write(x, y, z)}
-                          >
-                            {label(indices.get(z)!, "章", z.title)}
-                          </button>
-                        ))}
-                      </div>
+                    {x.chapters.map((z) => (
+                      <button
+                        key={z.id}
+                        className={"leaf" + (z === c ? " active" : "")}
+                        onClick={() => write(x, z)}
+                      >
+                        {label(indices.get(z)!, "章", z.title)}
+                      </button>
                     ))}
                   </div>
                 ))}
               </section>
               <section key={c.id} className="panel paper">
-                <small>
-                  {label(vi, "卷", v.title)}　/　{label(ai, "篇", a.title)}
-                </small>
+                <small>{label(vi, "卷", v.title)}</small>
                 <div className="row between chaptertitle">
                   <b>{label(idx, "章", c.title)}</b>
                   <button className="link" onClick={() => go(2)}>
@@ -586,7 +570,6 @@ export function Studio({
               <section className="panel ref">
                 <h3>写作参考</h3>
                 {reference("章节大纲", c.summary, true)}
-                {reference("本篇走向", a.summary)}
                 <div className="field">
                   <div className="row between">
                     <b>章节纪要</b>
@@ -628,7 +611,7 @@ export function Studio({
               </section>
             </div>
           ) : (
-            empty("先建立分卷，再规划篇目", 1)
+            empty("先建立分卷，再规划章节", 1)
           ))}
         {s === 4 && (
           <>
@@ -697,37 +680,29 @@ export function Studio({
                 {b.volumes.map((x, i) => (
                   <section key={x.id}>
                     <h2>{label(i, "卷", x.title)}</h2>
-                    {x.arcs.map((y, j) => (
-                      <section key={y.id}>
-                        <h3>{label(j, "篇", y.title)}</h3>
-                        {y.chapters.map((z) => (
-                          <section key={z.id}>
-                            <h3>{label(indices.get(z)!, "章", z.title)}</h3>
-                            <div className="pre" style={{ fontSize: lib.size }}>
-                              {z.body || "（空章）"}
-                            </div>
-                            <div className="row between">
-                              <label className="check">
-                                <input
-                                  type="checkbox"
-                                  checked={z.checked}
-                                  onChange={() => {
-                                    z.checked = !z.checked;
-                                    save();
-                                  }}
-                                />
-                                本章已校对
-                              </label>
-                              <button
-                                className="link"
-                                onClick={() => write(x, y, z)}
-                              >
-                                修改本章
-                                <PenLine />
-                              </button>
-                            </div>
-                          </section>
-                        ))}
+                    {x.chapters.map((z) => (
+                      <section key={z.id}>
+                        <h3>{label(indices.get(z)!, "章", z.title)}</h3>
+                        <div className="pre" style={{ fontSize: lib.size }}>
+                          {z.body || "（空章）"}
+                        </div>
+                        <div className="row between">
+                          <label className="check">
+                            <input
+                              type="checkbox"
+                              checked={z.checked}
+                              onChange={() => {
+                                z.checked = !z.checked;
+                                save();
+                              }}
+                            />
+                            本章已校对
+                          </label>
+                          <button className="link" onClick={() => write(x, z)}>
+                            修改本章
+                            <PenLine />
+                          </button>
+                        </div>
                       </section>
                     ))}
                   </section>

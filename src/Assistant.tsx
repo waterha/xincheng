@@ -5,7 +5,6 @@ import {
   config,
   compose,
   completion,
-  parseBatch,
   sessionKeys,
   stages,
   tasks,
@@ -65,7 +64,6 @@ export function Assistant({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [task, setTask] = useState(req.task);
-  const [drafts, setDrafts] = useState<ReturnType<typeof parseBatch>>([]);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const { profile, skill, source, messages, stage } = compose(
@@ -73,8 +71,7 @@ export function Assistant({
     { ...req, task },
     prompt,
   );
-  const batch = task === "batch",
-    review = task === "review";
+  const review = task === "review";
   async function generate() {
     setBusy(true);
     setError("");
@@ -88,11 +85,7 @@ export function Assistant({
         ctrl.signal,
       );
       if (ctrl.signal.aborted) return;
-      if (batch) {
-        const result = parseBatch(response);
-        setDrafts(result);
-        setOut(response);
-      } else setOut(response);
+      setOut(response);
     } catch (e) {
       setError(
         ctrl.signal.aborted
@@ -107,21 +100,12 @@ export function Assistant({
     }
   }
   function accept(append = false) {
-    const result = batch ? JSON.stringify(drafts) : out.trim();
-    if (batch) {
-      try {
-        parseBatch(result);
-      } catch (e) {
-        setError((e as Error).message);
-        return;
-      }
-    }
+    const result = out.trim();
     if (req.short && (result.length > req.short || /[\r\n]/.test(result))) {
       setError("请将建议编辑为一行，最多 " + req.short + " 个字符。");
       return;
     }
-    if (!append && !batch && req.value && !confirm("用建议稿替换当前字段？"))
-      return;
+    if (!append && req.value && !confirm("用建议稿替换当前字段？")) return;
     req.change(
       append ? [req.value, result].filter(Boolean).join("\n") : result,
     );
@@ -173,11 +157,7 @@ export function Assistant({
             value={prompt}
             disabled={busy}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder={
-              batch
-                ? "例如，拆成 5 章，每章安排一次转折。默认生成 3 章。"
-                : "可补充要求，留空则按模板生成"
-            }
+            placeholder="可补充要求，留空则按模板生成"
           />
         </label>
         <details>
@@ -198,58 +178,16 @@ export function Assistant({
             {error}
           </p>
         )}
-        {out &&
-          (batch ? (
-            <div>
-              <b>待追加 · {drafts.length} 章</b>
-              {drafts.map((entry, index) => {
-                function edit(patch: Partial<typeof entry>) {
-                  setDrafts(
-                    drafts.map((x) =>
-                      x === entry ? { ...entry, ...patch } : x,
-                    ),
-                  );
-                }
-                return (
-                  <div key={index} className="block">
-                    <div className="row">
-                      <input
-                        aria-label={"草案标题 " + (index + 1)}
-                        value={entry.title}
-                        onChange={(e) => edit({ title: e.target.value })}
-                      />
-                      <button
-                        className="danger"
-                        style={{ flexShrink: 0 }}
-                        disabled={drafts.length === 1}
-                        onClick={() =>
-                          setDrafts(drafts.filter((x) => x !== entry))
-                        }
-                      >
-                        移除
-                      </button>
-                    </div>
-                    <textarea
-                      style={{ marginTop: 10 }}
-                      rows={4}
-                      aria-label={"草案大纲 " + (index + 1)}
-                      value={entry.summary}
-                      onChange={(e) => edit({ summary: e.target.value })}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <label>
-              {review ? "审稿意见" : "建议稿"}
-              <textarea
-                rows={8}
-                value={out}
-                onChange={(e) => setOut(e.target.value)}
-              />
-            </label>
-          ))}
+        {out && (
+          <label>
+            {review ? "审稿意见" : "建议稿"}
+            <textarea
+              rows={8}
+              value={out}
+              onChange={(e) => setOut(e.target.value)}
+            />
+          </label>
+        )}
         <footer className="wrap">
           {busy ? (
             <button onClick={() => controller.current?.abort()}>
@@ -282,13 +220,13 @@ export function Assistant({
                   <>
                     <button
                       className={
-                        batch || req.short || task === "revise" ? "primary" : ""
+                        req.short || task === "revise" ? "primary" : ""
                       }
                       onClick={() => accept()}
                     >
-                      {batch ? "追加章节" : req.short ? "采用" : "替换"}
+                      {req.short ? "采用" : "替换"}
                     </button>
-                    {!batch && !req.short && task !== "revise" && (
+                    {!req.short && task !== "revise" && (
                       <button className="primary" onClick={() => accept(true)}>
                         追加到末尾
                       </button>
