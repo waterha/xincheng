@@ -9,6 +9,7 @@ export const identities = [
   "其他",
 ];
 export const basicFields = ["title", "role", "gender", "age"] as const;
+export const requiredFields = ["title", "role", "gender"] as const;
 export const detailFields = [
   "appearance",
   "personality",
@@ -82,10 +83,12 @@ export function migrateCharacter(
     (x.role && !identities.includes(x.role))
   )
     throw Error("角色档案格式错误");
+  if (!x.role.trim()) x.role = "其他";
+  if (!x.gender.trim()) x.gender = "未说明";
   return x;
 }
 export const characterReady = (x: Character) =>
-  !!x.title.trim() && detailFields.some((key) => x[key].trim());
+  !!x.title.trim() && !!x.role.trim() && !!x.gender.trim();
 
 export function characterInfo(x: ProfileData) {
   return Object.fromEntries(
@@ -118,7 +121,7 @@ export function characterFormat({ index, key }: CharacterTarget) {
     );
   return (
     who +
-    "为同一个人生成完整档案，保留作者已确定的事实。只输出一个 JSON 对象，所有字段都必须填写非空中文文本，不要额外字段或说明。" +
+    "为同一个人生成完整档案，保留作者已确定的事实。姓名、身份、性别必须填写，其他字段可以留空。只输出一个 JSON 对象，不要额外字段或说明。" +
     roles +
     "姓名、身份、性别、年龄各用一行短文本。示例仅用于说明格式，不要照抄。关系网每行一位，用 JSON 换行符分隔。备注写具体的创作提醒，未经作者指定不要新增必现要求。字段格式如下\n" +
     JSON.stringify(
@@ -146,9 +149,11 @@ export function parseCharacter(raw: string): ProfileData {
     const field = fieldNames[key];
     let value = data?.[field] ?? data?.[key];
     if (key === "age" && typeof value === "number") value = String(value);
-    if (typeof value !== "string" || !value.trim())
-      throw Error("角色档案缺少有效的“" + field + "”，请重新生成。");
+    if (value === undefined || value === null) value = "";
+    if (typeof value !== "string") value = String(value);
     value = value.trim();
+    if (["title", "role", "gender"].includes(key) && !value)
+      throw Error("角色档案缺少有效的“" + field + "”，请重新生成。");
     if (
       basicFields.some((k) => k === key) &&
       (value.length > 80 || /[\r\n]/.test(value))

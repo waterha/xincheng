@@ -11,6 +11,7 @@ import {
   fieldNames,
   hints,
   identities,
+  requiredFields,
   type Character,
   type CharacterKey,
   type ProfileData,
@@ -81,7 +82,12 @@ export function Characters({
         className={"personField " + (key === "background" ? "spanBoth" : "")}
       >
         <div className="row between">
-          <label htmlFor={props.id}>{name}</label>
+          <label htmlFor={props.id}>
+            {name}
+            {!requiredFields.some((field) => field === key) && (
+              <small>　选填</small>
+            )}
+          </label>
           {key === "relationships" && <small className="grow">每行一位</small>}
           {key === "notes" && <small className="grow">【第N章必现】</small>}
           <button

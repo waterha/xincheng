@@ -117,7 +117,8 @@ function configured() {
   b.rules = "第三人称";
   b.world = "木星轨道";
   b.background = "飞船失去联络";
-  b.cast = [character("季云", "负责深空通信")];
+  b.cast = [character("季云", "负责深空通信", "主角")];
+  b.cast[0].gender = "未说明";
   return b;
 }
 test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续", () => {

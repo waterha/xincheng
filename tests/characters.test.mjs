@@ -40,12 +40,14 @@ test("旧角色保留原 ID 和小传内容，重复迁移无副作用，旧备�
   assert.equal(b.cast[0].id, old.id);
   assert.equal(b.cast[0].background, old.summary);
   assert.equal("summary" in b.cast[0], false);
+  assert.equal(b.cast[0].role, "其他");
+  assert.equal(b.cast[0].gender, "未说明");
   assert.ok(characterReady(b.cast[0]));
   const recovered = restore(text).cast[0];
   assert.notEqual(recovered.id, old.id);
   assert.deepEqual(characterInfo(recovered), characterInfo(b.cast[0]));
 });
-test("新档案随备份恢复全部资料，姓名和任一详细项可满足设定要求", () => {
+test("新档案随备份恢复全部资料，姓名身份性别是必填项，其他资料可选", () => {
   const b = book("新书", "悬疑", 0);
   b.cast = [example()];
   const copy = restore(backup(b)).cast[0];
@@ -55,9 +57,10 @@ test("新档案随备份恢复全部资料，姓名和任一详细项可满足�
   x.personality = "机敏";
   assert.ok(!characterReady(x));
   x.title = "沈砚";
+  x.gender = "女";
   assert.ok(characterReady(x));
   x.personality = "  ";
-  assert.ok(!characterReady(x));
+  assert.ok(characterReady(x));
   b.cast[0].notes = 1;
   assert.throws(() => restore(backup(b)), /档案/);
 });
@@ -71,12 +74,16 @@ test("解析整卡时只允许档案字段，拒绝缺漏、非选项和多行�
   const result = parseCharacter("```json\n" + raw + "\n```");
   assert.deepEqual(characterInfo(result), profile);
   assert.deepEqual(Object.keys(result), characterFields);
-  for (const key of Object.keys(profile)) {
+  for (const key of ["姓名", "身份", "性别"]) {
     assert.throws(
       () => parseCharacter(JSON.stringify({ ...profile, [key]: " " })),
       new RegExp(key),
     );
   }
+  const optional = parseCharacter(
+    JSON.stringify({ 姓名: "甲", 身份: "配角", 性别: "男" }),
+  );
+  assert.equal(optional.background, "");
   assert.throws(() => parseCharacter("[]"));
   assert.throws(() => parseCharacter("无效"));
   assert.throws(

@@ -196,8 +196,7 @@ function planning(b: Book) {
     !b.rules.trim() && "全局写作要求",
     !b.world.trim() && "世界观",
     !b.background.trim() && "故事背景",
-    (!b.cast.length || !b.cast.every(characterReady)) &&
-      "角色姓名及至少一项详细资料",
+    (!b.cast.length || !b.cast.every(characterReady)) && "角色姓名、身份和性别",
   ].filter(Boolean);
   if (missing.length) return { limit: 0, hint: "请补充" + missing.join("、") };
   if (!b.volumes.length)
