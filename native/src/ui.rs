@@ -15,17 +15,21 @@ use windows_sys::Win32::{
     },
 };
 
+mod manuscript;
+mod paint;
+pub use paint::Art;
+use paint::{paint, Shape};
 pub const ACTION: u32 = WM_APP + 1;
 pub const EXIT: u32 = WM_APP + 2;
 pub const LAYOUT: u32 = WM_APP + 3;
 pub const EDITED: u32 = WM_APP + 4;
-pub const INK: u32 = 0x213932;
-pub const GREEN: u32 = 0x126e60;
-pub const MUTE: u32 = 0x657c74;
+pub const INK: u32 = 0x203533;
+pub const GREEN: u32 = 0x107361;
+pub const MUTE: u32 = 0x667977;
 pub const WHITE: u32 = 0xffffff;
-pub const BG: u32 = 0xf3f6f4;
-pub const PALE: u32 = 0xe2f1eb;
-pub const EDGE: u32 = 0xdce6e0;
+pub const BG: u32 = 0xf4f6f6;
+pub const PALE: u32 = 0xe4f3ed;
+pub const EDGE: u32 = 0xe2e8e6;
 pub const RED: u32 = 0xad453a;
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -57,6 +61,7 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RECT {
     }
 }
 struct Paint {
+    shape: Shape,
     r: RECT,
     col: u32,
     size: i32,
@@ -64,12 +69,15 @@ struct Paint {
 }
 thread_local! {
  static PAINT:RefCell<Vec<Paint>>=const{RefCell::new(Vec::new())};
- static FONTS:RefCell<Vec<(i32,HFONT)>>=const{RefCell::new(Vec::new())};
+ static FONTS:RefCell<Vec<(i32,&'static str,HFONT)>>=const{RefCell::new(Vec::new())};
 }
 fn font(size: i32) -> HFONT {
+    typeface(size, "Microsoft YaHei UI")
+}
+fn typeface(size: i32, face: &'static str) -> HFONT {
     FONTS.with(|f| {
         let mut f = f.borrow_mut();
-        if let Some((_, h)) = f.iter().find(|(n, _)| *n == size) {
+        if let Some((_, _, h)) = f.iter().find(|(n, name, _)| *n == size && *name == face) {
             return *h;
         }
         let h = unsafe {
@@ -87,10 +95,10 @@ fn font(size: i32) -> HFONT {
                 0,
                 5,
                 0,
-                wide("Microsoft YaHei UI").as_ptr(),
+                wide(face).as_ptr(),
             )
         };
-        f.push((size, h));
+        f.push((size, face, h));
         h
     })
 }
@@ -115,6 +123,21 @@ unsafe fn draw(dc: HDC, mut r: RECT, line: &str, col: u32, size: i32, center: bo
             | if center { DT_CENTER } else { 0 },
     );
     SelectObject(dc, old);
+}
+unsafe fn scrollbar(h: HWND) {
+    let lines = SendMessageW(h, EM_GETLINECOUNT, 0, 0);
+    let mut rc = RECT::default();
+    GetClientRect(h, &mut rc);
+    let dc = GetDC(h);
+    let old = SelectObject(dc, SendMessageW(h, WM_GETFONT, 0, 0) as _);
+    let mut metrics = TEXTMETRICW::default();
+    GetTextMetricsW(dc, &mut metrics);
+    SelectObject(dc, old);
+    ReleaseDC(h, dc);
+    let needed = lines * metrics.tmHeight as isize > rc.bottom as isize;
+    if (GetWindowLongPtrW(h, GWL_STYLE) & WS_VSCROLL as isize != 0) != needed {
+        ShowScrollBar(h, SB_VERT, needed as i32);
+    }
 }
 fn read(h: HWND) -> String {
     unsafe {
@@ -152,7 +175,15 @@ unsafe extern "system" fn wnd(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isi
         }
         WM_COMMAND => {
             let event = (wp >> 16) as u32;
-            if event == EN_CHANGE {
+            if event == EN_SETFOCUS || event == EN_KILLFOCUS {
+                PAINT.with(|p| {
+                    for item in p.borrow().iter() {
+                        if matches!(item.shape,Shape::Field(h) if h as isize==lp) {
+                            InvalidateRect(hwnd, &item.r, 0);
+                        }
+                    }
+                });
+            } else if event == EN_CHANGE {
                 PostMessageW(hwnd, EDITED, 0, lp);
             } else if event == BN_CLICKED || event == CBN_SELCHANGE || event == LBN_DBLCLK {
                 PostMessageW(hwnd, ACTION, wp, lp);
@@ -162,21 +193,40 @@ unsafe extern "system" fn wnd(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isi
         WM_ERASEBKGND => 1,
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
-            let dc = BeginPaint(hwnd, &mut ps);
-            fill(dc, &ps.rcPaint, BG);
+            let target = BeginPaint(hwnd, &mut ps);
+            let r = ps.rcPaint;
+            let (w, h) = (r.right - r.left, r.bottom - r.top);
+            let buffer = CreateCompatibleDC(target);
+            let surface = CreateCompatibleBitmap(target, w, h);
+            let dc = if buffer.is_null() || surface.is_null() {
+                target
+            } else {
+                buffer
+            };
+            let old = if dc != target {
+                SetViewportOrgEx(dc, -r.left, -r.top, null_mut());
+                SelectObject(dc, surface)
+            } else {
+                null_mut()
+            };
+            fill(dc, &r, BG);
             PAINT.with(|p| {
                 for item in p.borrow().iter() {
-                    if item.size == 0 {
-                        fill(dc, &item.r, item.col)
-                    } else {
-                        draw(dc, item.r, &item.line, item.col, item.size, false)
+                    if RectVisible(dc, &item.r) != 0 {
+                        paint(dc, item);
                     }
                 }
             });
+            if dc != target {
+                BitBlt(target, r.left, r.top, w, h, dc, r.left, r.top, SRCCOPY);
+                SelectObject(dc, old);
+            }
+            DeleteObject(surface);
+            DeleteDC(buffer);
             EndPaint(hwnd, &ps);
             0
         }
-        WM_CTLCOLORSTATIC => {
+        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => {
             SetTextColor(wp as HDC, rgb(INK));
             SetBkColor(wp as HDC, rgb(WHITE));
             GetStockObject(WHITE_BRUSH) as isize
@@ -192,8 +242,7 @@ unsafe extern "system" fn wnd(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isi
         WM_DRAWITEM if lp != 0 => {
             let d = &*(lp as *const DRAWITEMSTRUCT);
             if d.CtlType == ODT_LISTBOX {
-                let active = d.itemState & ODS_SELECTED != 0;
-                fill(d.hDC, &d.rcItem, if active { PALE } else { WHITE });
+                fill(d.hDC, &d.rcItem, WHITE);
                 if d.itemID != u32::MAX {
                     let len = SendMessageW(d.hwndItem, LB_GETTEXTLEN, d.itemID as usize, 0);
                     if len >= 0 {
@@ -204,27 +253,7 @@ unsafe extern "system" fn wnd(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isi
                             d.itemID as usize,
                             buf.as_mut_ptr() as isize,
                         );
-                        let mut r = d.rcItem;
-                        r.left += scale(6);
-                        if active {
-                            let mut bar = r;
-                            bar.left = d.rcItem.left;
-                            bar.right = bar.left + scale(3);
-                            fill(d.hDC, &bar, GREEN)
-                        }
-                        let text = String::from_utf16_lossy(&buf[..len as usize]);
-                        draw(
-                            d.hDC,
-                            r,
-                            &text,
-                            if active { GREEN } else { INK },
-                            if active || text.starts_with("  第 ") {
-                                -14
-                            } else {
-                                14
-                            },
-                            false,
-                        );
+                        paint::list_row(d, &String::from_utf16_lossy(&buf[..len as usize]));
                     }
                 }
                 return 1;
@@ -232,44 +261,7 @@ unsafe extern "system" fn wnd(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isi
             if d.CtlType != ODT_BUTTON {
                 return DefWindowProcW(hwnd, msg, wp, lp);
             }
-            let style = GetWindowLongPtrW(d.hwndItem, GWLP_USERDATA);
-            let (bg, fg) = match style {
-                1 => (GREEN, WHITE),
-                2 => (PALE, GREEN),
-                3 => (0xfff0eb, RED),
-                4 => (BG, 0x96a6a0),
-                5 => (0x264e46, WHITE),
-                _ => (0xf0f5f2, INK),
-            };
-            let pressed = d.itemState & ODS_SELECTED != 0;
-            let dc = d.hDC;
-            let r = d.rcItem;
-            let brush = CreateSolidBrush(rgb(if pressed { 0xc3ded4 } else { bg }));
-            let pen = CreatePen(
-                PS_SOLID,
-                1,
-                rgb(if pressed || style == 2 { 0x81b9a8 } else { bg }),
-            );
-            let old = SelectObject(dc, brush);
-            let op = SelectObject(dc, pen);
-            RoundRect(dc, r.left, r.top, r.right, r.bottom, scale(11), scale(11));
-            SelectObject(dc, op);
-            SelectObject(dc, old);
-            DeleteObject(pen);
-            DeleteObject(brush);
-            draw(
-                dc,
-                r,
-                &read(d.hwndItem),
-                fg,
-                if style == 1 || style == 2 { -14 } else { 14 },
-                true,
-            );
-            if d.itemState & ODS_FOCUS != 0 {
-                let mut inner = r;
-                InflateRect(&mut inner, -3, -3);
-                DrawFocusRect(dc, &inner);
-            }
+            paint::button(d);
             1
         }
         _ => DefWindowProcW(hwnd, msg, wp, lp),
@@ -407,7 +399,12 @@ impl Ui {
             PAINT.with(|p| p.borrow_mut().clear());
             self.focus.clear();
             for c in self.controls.drain(..) {
-                if c.kind == 1 && GetFocus() == c.h {
+                if c.kind == 1
+                    && (GetFocus() == c.h
+                        || (self.focus.is_empty()
+                            && c.cmd.ends_with("/body")
+                            && c.cmd.contains("/chapters/")))
+                {
                     self.focus = c.cmd;
                     self.scroll = SendMessageW(c.h, EM_GETFIRSTVISIBLELINE, 0, 0) as i32;
                     SendMessageW(
@@ -437,13 +434,15 @@ impl Ui {
             {
                 SetFocus(c.h);
                 SendMessageW(c.h, EM_SETSEL, self.pos.0 as usize, self.pos.1 as isize);
-                SendMessageW(c.h, EM_LINESCROLL, 0, self.scroll as isize);
+                let first = SendMessageW(c.h, EM_GETFIRSTVISIBLELINE, 0, 0);
+                SendMessageW(c.h, EM_LINESCROLL, 0, self.scroll as isize - first);
             }
         }
     }
     pub fn box_(&self, x: i32, y: i32, w: i32, h: i32, col: u32) {
         PAINT.with(|p| {
             p.borrow_mut().push(Paint {
+                shape: Shape::Plain,
                 r: rect(x, y, w, h),
                 col,
                 size: 0,
@@ -454,12 +453,58 @@ impl Ui {
     pub fn txt(&self, line: &str, x: i32, y: i32, w: i32, size: i32, col: u32) {
         PAINT.with(|p| {
             p.borrow_mut().push(Paint {
+                shape: Shape::Plain,
                 r: rect(x, y, w, size.abs() + 12),
                 col,
                 size,
                 line: line.into(),
             })
         })
+    }
+    fn decorate(&self, shape: Shape, r: RECT, col: u32, size: i32, line: &str) {
+        PAINT.with(|p| {
+            p.borrow_mut().push(Paint {
+                shape,
+                r,
+                col,
+                size,
+                line: line.to_owned(),
+            })
+        })
+    }
+    pub fn card(&self, x: i32, y: i32, w: i32, h: i32) {
+        self.decorate(
+            Shape::Round(13, 0xe6ebea),
+            rect(x, y + 2, w, h),
+            0xe6ebea,
+            0,
+            "",
+        );
+        self.decorate(Shape::Round(13, EDGE), rect(x, y, w, h), WHITE, 0, "");
+    }
+    pub fn pill(&self, x: i32, y: i32, w: i32, h: i32, color: u32) {
+        self.decorate(Shape::Round(h / 2, color), rect(x, y, w, h), color, 0, "");
+    }
+    pub fn art(&self, art: Art, x: i32, y: i32, w: i32, h: i32) {
+        self.decorate(Shape::Image(art), rect(x, y, w, h), WHITE, 0, "");
+    }
+    pub fn center(&self, text: &str, x: i32, y: i32, w: i32, size: i32, color: u32) {
+        self.decorate(
+            Shape::Center,
+            rect(x, y, w, size.abs() + 12),
+            color,
+            size,
+            text,
+        );
+    }
+    pub fn icon(&self, icon: &str, x: i32, y: i32, size: i32, color: u32) {
+        self.decorate(
+            Shape::Symbol,
+            rect(x, y, size + 2, size + 2),
+            color,
+            size,
+            icon,
+        );
     }
     fn make(
         &mut self,
@@ -477,10 +522,19 @@ impl Ui {
         unsafe {
             let r = rect(x, y, w.max(10), h.max(10));
             let id = self.controls.len() + 100;
+            let initial = if class == "RICHEDIT50W" {
+                Vec::new()
+            } else {
+                wide(&line.replace('\n', "\r\n"))
+            };
             let ctrl = CreateWindowExW(
                 0,
                 wide(class).as_ptr(),
-                wide(&line.replace('\n', "\r\n")).as_ptr(),
+                if initial.is_empty() {
+                    null()
+                } else {
+                    initial.as_ptr()
+                },
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | style,
                 r.left,
                 r.top,
@@ -492,6 +546,27 @@ impl Ui {
                 null(),
             );
             SendMessageW(ctrl, WM_SETFONT, font(size) as usize, 0);
+            if class == "RICHEDIT50W" && !ctrl.is_null() {
+                manuscript::setup(ctrl, line);
+            }
+            // Never treat incomplete control initialization as an author edit.
+            if class == "RICHEDIT50W" && (ctrl.is_null() || read(ctrl) != line) {
+                if !ctrl.is_null() {
+                    DestroyWindow(ctrl);
+                }
+                return self.make(
+                    kind,
+                    cmd,
+                    "EDIT",
+                    line,
+                    x,
+                    y,
+                    w,
+                    h,
+                    style & !manuscript::ES_NOOLEDRAGDROP,
+                    size,
+                );
+            }
             self.controls.push(Control {
                 h: ctrl,
                 cmd: cmd.into(),
@@ -506,6 +581,14 @@ impl Ui {
         }
     }
     pub fn btn(&mut self, cmd: &str, label: &str, x: i32, y: i32, w: i32, style: i32) {
+        let height = if matches!(cmd, "open" | "restore")
+            || cmd.starts_with("pref|")
+            || matches!(style, 6 | 7)
+        {
+            40
+        } else {
+            34
+        };
         let h = self.make(
             0,
             cmd,
@@ -514,11 +597,12 @@ impl Ui {
             x,
             y,
             w,
-            34,
+            height,
             BS_OWNERDRAW as u32,
             14,
         );
         unsafe {
+            paint::setup_button(h, w, height);
             SetWindowLongPtrW(h, GWLP_USERDATA, style as isize);
             if style == 4 {
                 EnableWindow(h, 0);
@@ -527,7 +611,9 @@ impl Ui {
     }
     pub fn edit(&mut self, cmd: &str, val: &str, x: i32, y: i32, w: i32, h: i32, size: i32) {
         let multi = h > 40;
-        self.box_(x - 1, y - 1, w + 2, h + 2, EDGE);
+        let paper = cmd == "!summary"
+            || cmd == "!read"
+            || cmd.ends_with("/body") && cmd.contains("/chapters/");
         let flags = if multi {
             WS_VSCROLL | (ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL) as u32
         } else {
@@ -545,20 +631,54 @@ impl Ui {
                 0
             };
         let pad = if multi { 7 } else { 5 };
-        self.box_(x, y, w, h, WHITE);
+        let margin = if paper { 1 } else { 10 };
+        let rich = paper && cmd != "!summary" && manuscript::available();
         let ctrl = self.make(
             1,
             cmd,
-            "EDIT",
+            if rich { "RICHEDIT50W" } else { "EDIT" },
             val,
-            x + 6,
+            x + margin,
             y + pad,
-            w - 12,
+            w - 2 * margin,
             h - 2 * pad,
-            flags,
+            flags
+                | if rich {
+                    manuscript::ES_NOOLEDRAGDROP
+                } else {
+                    0
+                },
             size,
         );
+        if paper {
+            self.box_(x, y, w, h, WHITE)
+        } else {
+            self.decorate(
+                Shape::Field(ctrl),
+                rect(x - 1, y - 1, w + 2, h + 2),
+                WHITE,
+                0,
+                "",
+            )
+        }
         unsafe {
+            let hint = match cmd {
+                "/tmp/query" => "搜索书名、类型或标签",
+                "/tmp/filter" => "搜索或输入自定义词",
+                "/tmp/github" => "GitHub 仓库或 SKILL.md 地址",
+                "/tmp/new/title" => "输入书名",
+                "/tmp/new/genre" => "选择或输入主分类",
+                _ => "",
+            };
+            if !hint.is_empty() {
+                SendMessageW(ctrl, EM_SETCUEBANNER, 1, wide(hint).as_ptr() as isize);
+            }
+            if rich {
+                return;
+            }
+            if multi {
+                scrollbar(ctrl);
+            }
             SendMessageW(
                 ctrl,
                 EM_SETLIMITTEXT,
@@ -579,7 +699,12 @@ impl Ui {
     ) {
         let list = height > 40;
         let ctrl = if list {
-            self.box_(x - 1, y - 1, w + 2, height + 2, EDGE);
+            if !matches!(
+                cmd,
+                "shelf" | "chapter" | "cast" | "section" | "volume" | "note" | "static"
+            ) {
+                self.card(x - 9, y - 8, w + 18, height + 16);
+            }
             self.make(
                 2,
                 cmd,
@@ -618,12 +743,23 @@ impl Ui {
                 );
             }
             if list {
-                SendMessageW(ctrl, LB_SETITEMHEIGHT, 0, scale(34) as isize);
+                let row = match cmd {
+                    "shelf" => {
+                        if self.h < 720 {
+                            75
+                        } else {
+                            91
+                        }
+                    }
+                    "chapter" | "note" | "volume" | "cast" => 40,
+                    _ => 34,
+                };
+                SendMessageW(ctrl, LB_SETITEMHEIGHT, 0, scale(row) as isize);
             } else {
                 SendMessageW(ctrl, CB_SETITEMHEIGHT, usize::MAX, scale(28) as isize);
             }
             SendMessageW(ctrl, if list { LB_SETCURSEL } else { CB_SETCURSEL }, idx, 0);
-            if list && idx > 4 && idx < rows.len() {
+            if list && idx > 4 && idx < rows.len() && cmd != "shelf" {
                 SendMessageW(ctrl, LB_SETTOPINDEX, idx.saturating_sub(4), 0);
             }
         }
@@ -631,8 +767,13 @@ impl Ui {
     pub fn changed(&mut self) -> Vec<(String, String)> {
         let mut edits = vec![];
         for c in &mut self.controls {
-            if c.kind != 1 || c.cmd.starts_with('!') {
+            if c.kind != 1 || c.cmd.starts_with('!') || c.h.is_null() {
                 continue;
+            }
+            if !(c.cmd.contains("/chapters/") && c.cmd.ends_with("/body"))
+                && unsafe { GetWindowLongPtrW(c.h, GWL_STYLE) } & ES_MULTILINE as isize != 0
+            {
+                unsafe { scrollbar(c.h) }
             }
             let val = read(c.h);
             if val != c.initial {
@@ -717,7 +858,7 @@ impl Ui {
                 if item.size == 0 {
                     continue;
                 }
-                if item.r.top == scale(self.h - 30) && item.r.left == scale(22) {
+                if item.r.top == scale(self.h - 30) && item.r.left == scale(40) {
                     item.line = status.into()
                 }
                 if item.r.top == scale(self.h - 79) {

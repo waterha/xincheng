@@ -1,5 +1,5 @@
 use super::*;
-use crate::pages::flag;
+
 const AI: &str = "/tmp/prefs/ai";
 pub fn bundle(source: &str, mut read: impl FnMut(&str) -> Res<String>) -> Res<String> {
     let mut result = source.trim().to_owned();
@@ -469,8 +469,8 @@ impl App {
         }
         u.btn("dismiss", "取消", w - 228, 18, 78, 0);
         u.btn("applyprefs", "保存设置", w - 138, 18, 114, 1);
-        u.box_(18, 93, 168, h - 147, WHITE);
-        u.box_(204, 93, w - 225, h - 147, WHITE);
+        u.card(18, 93, 168, h - 147);
+        u.card(204, 93, w - 225, h - 147);
         for (i, title) in ["常规", "API 设置", "写作 Skill", "提示词模板", "分工模型"]
             .iter()
             .enumerate()
@@ -481,7 +481,7 @@ impl App {
                 30,
                 116 + i as i32 * 52,
                 144,
-                flag(i == self.setting),
+                if i == self.setting { 7 } else { 8 },
             )
         }
         if self.setting >= 2 && self.page == "book" {
@@ -583,6 +583,16 @@ impl App {
                     )
                 }
                 let right = x + half + 18;
+                let roomy = h >= 734;
+                let gap = if roomy { 32 } else { 0 };
+                let details = if roomy { 94 } else { 0 };
+                if roomy {
+                    u.txt("服务商", x, 201, half, 14, MUTE);
+                    u.txt("接口协议", right, 201, half, 14, MUTE);
+                    u.box_(x, 417, rw, 1, EDGE);
+                    u.txt("模型参数", x, 428, 132, -16, INK);
+                    u.txt("选填，留空使用默认值", x + 93, 430, rw - 105, 13, MUTE);
+                }
                 let presets = &self.cat["providers"];
                 let protocols = &self.cat["protocols"];
                 u.select(
@@ -597,7 +607,7 @@ impl App {
                         },
                     ),
                     x,
-                    204,
+                    204 + gap,
                     half,
                     34,
                 );
@@ -606,7 +616,7 @@ impl App {
                     &names(protocols),
                     selected(protocols, s(&p["protocol"])),
                     right,
-                    204,
+                    204 + gap,
                     half,
                     34,
                 );
@@ -627,7 +637,7 @@ impl App {
                         14,
                     )
                 };
-                line(u, "endpoint", "接口地址", x, 248, rw - 137);
+                line(u, "endpoint", "接口地址", x, 248 + gap, rw - 137);
                 u.btn(
                     "exact",
                     if net::exact(p) {
@@ -636,22 +646,22 @@ impl App {
                         "Base URL"
                     },
                     r - 125,
-                    248,
+                    248 + gap,
                     125,
                     2,
                 );
-                line(u, "key", "API Key", x, 291, rw - 137);
-                u.btn("models", "获取模型", r - 125, 291, 125, 0);
-                line(u, "model", "模型名称", x, 334, rw - 202);
+                line(u, "key", "API Key", x, 291 + gap, rw - 137);
+                u.btn("models", "获取模型", r - 125, 291 + gap, 125, 0);
+                line(u, "model", "模型名称", x, 334 + gap, rw - 202);
                 let mut names = vec!["选择可用模型".into()];
                 names.extend(self.models().iter().map(|m| s(&m["id"]).to_string()));
-                u.select("modelchoice", &names, 0, r - 193, 334, 193, 34);
-                line(u, "name", "模型别名", x, 377, half);
-                line(u, "temperature", "温度", right, 377, half);
-                line(u, "context", "上下文窗口", x, 420, half);
-                line(u, "maxTokens", "最大输出", right, 420, half);
-                line(u, "capacity", "输出容量", x, 463, half);
-                u.txt("推理强度", right, 463, 106, 14, MUTE);
+                u.select("modelchoice", &names, 0, r - 193, 334 + gap, 193, 34);
+                line(u, "name", "模型别名", x, 377 + details, half);
+                line(u, "temperature", "温度", right, 377 + details, half);
+                line(u, "context", "上下文窗口", x, 420 + details, half);
+                line(u, "maxTokens", "最大输出", right, 420 + details, half);
+                line(u, "capacity", "输出容量", x, 463 + details, half);
+                u.txt("推理强度", right, 463 + details, 106, 14, MUTE);
                 let opts = ["", "low", "medium", "high"];
                 u.select(
                     "reason",
@@ -660,11 +670,11 @@ impl App {
                         .position(|k| *k == s(&p["reasoning"]))
                         .unwrap_or(0),
                     right + 113,
-                    463,
+                    463 + details,
                     half - 113,
                     34,
                 );
-                u.btn("test", "测试连接", x, 511, 116, 2);
+                u.btn("test", "测试连接", x, 511 + details, 116, 2);
                 u.txt(
                     if self.job.is_some() {
                         "请求中…"
@@ -672,13 +682,13 @@ impl App {
                         s(self.value("/tmp/result"))
                     },
                     x + 130,
-                    514,
+                    514 + details,
                     rw - 132,
                     14,
                     GREEN,
                 );
-                if h > 660 {
-                    u.txt("切换服务商或修改地址后需重新填写密钥。测试连接会发送简短消息，可能产生费用。",x,565,rw,13,MUTE)
+                if h > 663 && h - details > 654 {
+                    u.txt("切换服务商或修改地址后需重新填写密钥。测试连接会发送简短消息，可能产生费用。",x,565+details,rw,13,MUTE)
                 }
             }
             2 | 4 => {

@@ -44,6 +44,7 @@ struct App {
     local: bool,
     history: usize,
     focus: bool,
+    show_memo: bool,
     job: Option<Receiver<Res<String>>>,
     job_kind: String,
 }
@@ -74,6 +75,7 @@ impl App {
             local: false,
             history: 0,
             focus: false,
+            show_memo: false,
             job: None,
             job_kind: String::new(),
         }
@@ -375,6 +377,11 @@ impl App {
                     self.enter()
                 }
             }
+            "editblurb" => {
+                self.enter();
+                self.stage = 0;
+                self.section = 0;
+            }
             "search" => {}
             "new" => {
                 self.overlay = "new";
@@ -604,6 +611,7 @@ impl App {
                 }
                 self.overlay = self.back;
             }
+            "togglememo" => self.show_memo = !self.show_memo,
             "focus" => self.focus = !self.focus,
             "pass" => {
                 self.put(&format!("{cp}/checked"), json!(!yes(&self.c()["checked"])));

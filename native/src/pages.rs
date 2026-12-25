@@ -65,7 +65,7 @@ impl App {
         u.btn(
             "cover",
             &format!(
-                "封面色 · {}",
+                "作品标记 · {}",
                 ["竹青", "藏蓝", "绛红", "松绿", "藤紫", "琥珀"][i]
             ),
             x + w - 158,
@@ -148,15 +148,17 @@ impl App {
         let (w, h) = (u.w, u.h);
         u.box_(0, 0, w, 72, WHITE);
         u.box_(0, 72, w, 1, EDGE);
-        u.txt("星程写作", 28, 16, 152, -24, GREEN);
-        u.txt("原生版", 145, 22, 80, 13, MUTE);
+        u.art(Art::Mark, 26, 16, 39, 39);
+        u.txt("星程写作", 73, 18, 122, -22, INK);
+        u.box_(193, 23, 1, 26, EDGE);
         u.box_(0, h - 34, w, 34, WHITE);
         let status = if self.job.is_some() {
             "正在请求模型…"
         } else {
             &self.status
         };
-        u.txt(status, 22, h - 30, 320, 13, GREEN);
+        u.pill(24, h - 20, 7, 7, GREEN);
+        u.txt(status, 40, h - 30, 320, 13, MUTE);
         u.txt(
             "Ctrl + S 保存     ·     本地书库",
             w - 240,
@@ -171,7 +173,7 @@ impl App {
             "new" => {
                 let width = 670;
                 let x = (w - width) / 2;
-                u.box_(x, 96, width, h - 156, WHITE);
+                u.card(x, 96, width, h - 156);
                 u.txt("新建书籍", x + 36, 116, 420, -23, INK);
                 self.basic(u, "/tmp/new", x + 36, 176, width - 72, 300);
                 u.btn("dismiss", "取消", x + width - 320, h - 127, 90, 0);
@@ -190,7 +192,7 @@ impl App {
                 u.btn("tagcancel", "取消", w - 228, 18, 88, 0);
                 u.btn("tagapply", "确认选择", w - 128, 18, 104, 1);
                 let width = (w - 80) / 2;
-                u.box_(22, 92, w - 44, h - 147, WHITE);
+                u.card(22, 92, w - 44, h - 147);
                 for (i, g) in arr(&self.cat["groups"]).iter().enumerate() {
                     u.btn(
                         &format!("taggroup|{i}"),
@@ -303,7 +305,9 @@ impl App {
                 } else {
                     self.reference()
                 };
-                u.edit("!read", &raw, 38, y, w - 76, h - y - 60, 18);
+                let width = (w - 130).min(920);
+                u.card((w - width) / 2 - 30, y - 10, width + 60, h - y - 43);
+                u.edit("!read", &raw, (w - width) / 2, y + 8, width, h - y - 86, 18);
                 return;
             }
             _ => {}
@@ -323,13 +327,13 @@ impl App {
             u.btn(
                 &format!("home|{cmd}"),
                 title,
-                224 + i as i32 * 110,
-                18,
-                100,
-                flag(*cmd == self.page),
+                218 + i as i32 * 119,
+                16,
+                111,
+                if *cmd == self.page { 7 } else { 6 },
             );
         }
-        u.btn("prefs", "偏好设置", w - 140, 18, 114, 0);
+        u.btn("prefs", "偏好设置", w - 144, 16, 114, 6);
         let x = 32;
         let y = 102;
         if self.page == "stats" {
@@ -347,7 +351,7 @@ impl App {
             let cw = (w - 64) / 4;
             for (i, (title, n)) in cards.iter().enumerate() {
                 let left = x + i as i32 * cw;
-                u.box_(left, 161, cw - 14, 128, WHITE);
+                u.card(left, 161, cw - 14, 128);
                 u.txt(title, left + 20, 179, cw - 32, 15, MUTE);
                 u.txt(&n.to_string(), left + 20, 211, cw - 32, -30, GREEN)
             }
@@ -358,7 +362,19 @@ impl App {
                     data.push(format!("   {d}          {} 字", num(v)))
                 }
             }
-            u.select("static", &data, usize::MAX, x, 361, w - 64, h - 421);
+            u.card(x, 361, w - 64, h - 421);
+            if data.is_empty() {
+                u.center(
+                    "开始写正文后，可以在这里查看每天的新增字数。",
+                    x,
+                    (h + 270) / 2,
+                    w - 64,
+                    15,
+                    MUTE,
+                );
+            } else {
+                u.select("static", &data, usize::MAX, x + 14, 375, w - 92, h - 449);
+            }
             return;
         }
         let left = (w / 3).clamp(285, 410);
@@ -367,6 +383,7 @@ impl App {
         if self.page == "notes" {
             u.txt("灵感笔记", x, y, 172, -22, INK);
             u.btn("addnote", "＋ 新笔记", left - 80, y, 111, 1);
+            u.card(x - 8, 152, left + 16, h - 195);
             let notes = &self.lib()["notes"];
             u.select(
                 "note",
@@ -377,7 +394,11 @@ impl App {
                 left,
                 h - 219,
             );
-            if !notes[self.ni].is_null() {
+            if notes[self.ni].is_null() {
+                u.card(right - 8, 104, rw + 16, h - 160);
+                u.art(Art::Quill, right + rw / 2 - 120, h / 2 - 90, 240, 158);
+                u.center("点击「新笔记」记下灵感", right, h / 2 + 80, rw, -16, MUTE);
+            } else {
                 let p = format!("/lib/notes/{}", self.ni);
                 self.field(u, &format!("{p}/title"), "标题", "name", right, 107, rw, 34);
                 self.field(
@@ -394,108 +415,268 @@ impl App {
             }
             return;
         }
+        self.bookshelf(u);
+    }
+
+    fn bookshelf(&self, u: &mut Ui) {
+        let (w, h) = (u.w, u.h);
         let trash = self.page == "trash";
+        let ix = self.book_indices();
+        let margin = ((w - 1400) / 2).max(if w > 1080 { 40 } else { 24 });
+        let span = w - 2 * margin;
+        let left = (span * 30 / 100).clamp(284, 394);
+        let right = margin + left + 20;
+        let rw = w - margin - right;
+        let small = h < 710;
+        let top = if small { 143 } else { 160 };
+        let end = h - 55;
+        let pad = if rw < 640 { 21 } else { 31 };
+        let inner = right + pad;
+        let iw = rw - pad * 2;
+        let title_y = if small { 88 } else { 100 };
         u.txt(
             if trash { "回收站" } else { "我的书架" },
-            x,
-            y,
-            200,
-            -24,
+            margin,
+            title_y,
+            156,
+            -26,
             INK,
         );
+        let badge_x = margin + if trash { 94 } else { 119 };
+        u.pill(badge_x, title_y + 8, 57, 24, 0xe4ebe9);
+        u.center(
+            &format!("{} 部", ix.len()),
+            badge_x,
+            title_y + 8,
+            57,
+            12,
+            0x506761,
+        );
         if !trash {
-            u.btn("import", "导入备份", w - 304, y, 119, 0);
-            u.btn("new", "＋ 新建书籍", w - 169, y, 138, 1)
+            u.btn("import", "导入备份", w - margin - 258, title_y + 3, 114, 0);
+            u.btn("new", "＋ 新建书籍", w - margin - 130, title_y + 3, 130, 1);
         }
-        let ix = self.book_indices();
+        u.card(margin, top, left, end - top);
         u.edit(
             "/tmp/query",
             s(self.value("/tmp/query")),
-            x,
-            165,
-            left - 90,
+            margin + 17,
+            top + 17,
+            left - 111,
             34,
-            15,
+            14,
         );
-        u.btn("search", "搜索", x + left - 80, 165, 80, 2);
+        u.btn("search", "搜索", margin + left - 86, top + 17, 70, 2);
         let labels = ix
             .iter()
-            .map(|i| {
-                let b = &self.lib()["books"][*i];
+            .map(|&i| {
+                let b = &self.lib()["books"][i];
+                let stage = if yes(&b["done"]) {
+                    "完结"
+                } else {
+                    s(&self.cat["steps"][num(&b["step"]).min(flow(b).0)])
+                };
+                let genre = s(&b["genre"]);
                 format!(
-                    "   {}   {}",
-                    if yes(&b["done"]) {
-                        "完结"
-                    } else {
-                        s(&self.cat["steps"][num(&b["step"])])
-                    },
+                    "book\t{}\t{}\t{}\t{}",
+                    num(&b["cover"]),
+                    stage,
+                    if genre.is_empty() { "未分类" } else { genre },
                     s(&b["title"])
                 )
             })
             .collect::<Vec<_>>();
+        let base = end - if small { 75 } else { 91 };
         u.select(
             "shelf",
             &labels,
             ix.iter().position(|i| *i == self.bi).unwrap_or(0),
-            x,
-            215,
-            left,
-            h - 270,
+            margin + 10,
+            top + 67,
+            left - 20,
+            base - top - 77,
         );
-        let right = right + 12;
-        let rw = rw - 24;
-        u.box_(right - 25, 165, rw + 50, h - 220, WHITE);
+        let goal = num(&self.lib()["goal"]).max(1);
+        let total = num(&self.lib()["log"][today()]);
+        u.box_(margin + 18, base, left - 36, 1, EDGE);
+        u.icon("\u{e70f}", margin + 21, base + 18, 16, GREEN);
+        u.txt("今日写作", margin + 47, base + 13, 85, -14, INK);
+        u.center(
+            &format!("{total} / {goal} 字"),
+            margin + left - 157,
+            base + 14,
+            142,
+            13,
+            MUTE,
+        );
+        let progress = left - 44;
+        u.pill(margin + 22, base + 48, progress, 6, 0xe8efec);
+        if total > 0 {
+            u.pill(
+                margin + 22,
+                base + 48,
+                ((progress as f64 * total.min(goal) as f64 / goal as f64) as i32).max(6),
+                6,
+                GREEN,
+            );
+        }
+        u.card(right, top, rw, end - top);
         if ix.is_empty() {
-            u.txt("暂无作品", right, 210, rw, -22, MUTE);
+            let mid = (top + end) / 2;
+            u.art(Art::Quill, right + rw / 2 - 120, mid - 134, 240, 158);
+            u.center(
+                if !s(self.value("/tmp/query")).is_empty() {
+                    "没有匹配的作品，试试其他关键词"
+                } else if trash {
+                    "回收站是空的"
+                } else {
+                    "从第一本书开始创作"
+                },
+                right,
+                mid + 36,
+                rw,
+                -18,
+                INK,
+            );
+            if !trash {
+                u.btn("new", "＋ 新建书籍", right + rw / 2 - 68, mid + 91, 136, 1)
+            }
             return;
         }
         let b = self.b();
-        u.box_(right - 25, 165, rw + 50, 150, 0xe4f1e9);
-        u.box_(right - 25, 165, 5, 150, GREEN);
-        let tint = COVERS[num(&b["cover"]) % 6];
-        u.box_(right, 183, 81, 114, tint);
-        u.box_(right + 5, 183, 1, 114, 0xd5d6bc);
-        for (i, ch) in s(&b["title"]).chars().take(5).enumerate() {
-            u.txt(
-                &ch.to_string(),
-                right + 35,
-                186 + i as i32 * 20,
-                34,
-                -15,
-                WHITE,
-            )
-        }
+        let done = yes(&b["done"]);
+        let (limit, _) = flow(b);
+        let phase = num(&b["step"]).min(limit);
+        let count_chapters = chapters(b).count();
+        let written = chapters(b)
+            .filter(|c| !s(&c["body"]).trim().is_empty())
+            .count();
+        let hero = ((end - top) * 36 / 100).clamp(158, 245);
+        let art_w = (hero * 144 / 100).min(iw * 43 / 100);
+        let art_h = art_w * 211 / 320;
+        u.art(
+            Art::Quill,
+            right + rw - pad - art_w,
+            top + (hero - art_h) / 2,
+            art_w,
+            art_h,
+        );
+        let textw = iw - art_w - 6;
+        let ty = top + (hero - 133) / 2;
+        u.txt(s(&b["title"]), inner, ty, textw, -29, INK);
         u.txt(
             &format!(
-                "{}     /     {} 卷     /     {} 章     /     {} 字",
-                s(&b["genre"]),
+                "{}    ·    {} 卷    ·    {} 章    ·    {} 字",
+                if s(&b["genre"]).is_empty() {
+                    "未分类"
+                } else {
+                    s(&b["genre"])
+                },
                 arr(&b["volumes"]).len(),
-                chapters(b).count(),
+                count_chapters,
                 words(b)
             ),
-            right + 107,
-            188,
-            rw - 113,
-            15,
-            GREEN,
+            inner,
+            ty + 47,
+            textw,
+            14,
+            MUTE,
         );
-        u.txt(s(&b["title"]), right + 106, 229, rw - 112, -30, INK);
-        u.txt("作品简介", right, 333, rw, -15, INK);
-        u.edit(
-            "!summary",
-            if s(&b["blurb"]).is_empty() {
-                "还没有简介，可以在设定中添加。"
+        u.btn(
+            if trash { "restore" } else { "open" },
+            if trash {
+                "恢复作品"
+            } else if done {
+                "查看作品"
             } else {
-                s(&b["blurb"])
+                "继续写作  →"
             },
-            right,
-            372,
-            rw,
-            h - 515,
-            15,
+            inner,
+            ty + 88,
+            144,
+            1,
         );
-        u.btn("backup", "导出备份", right, h - 114, 96, 0);
-        u.btn("export", "导出正文", right + 105, h - 114, 96, 0);
+        let y = top + hero;
+        u.box_(inner, y, iw, 1, EDGE);
+        let dy = if small { 11 } else { 21 };
+        u.txt("创作进度", inner, y + dy, 144, -17, INK);
+        u.txt(
+            &format!("正文已写  {written} / {count_chapters}  章"),
+            inner + iw - 151,
+            y + dy + 2,
+            151,
+            13,
+            MUTE,
+        );
+        let sy = y + dy + if small { 36 } else { 46 };
+        let spacing = (iw - 75) / 4;
+        for (i, name) in arr(&self.cat["steps"]).iter().enumerate() {
+            let xx = inner + i as i32 * spacing;
+            let passed = done || i < limit;
+            let now = !done && i == phase;
+            let (fg, bg) = if now {
+                (WHITE, GREEN)
+            } else if passed {
+                (GREEN, PALE)
+            } else {
+                (MUTE, 0xeff2f2)
+            };
+            u.pill(xx, sy, 26, 26, bg);
+            if passed && !now {
+                u.icon("\u{e73e}", xx + 6, sy + 6, 12, fg)
+            } else {
+                u.center(&(i + 1).to_string(), xx, sy, 26, -13, fg)
+            }
+            u.txt(
+                s(name),
+                xx + 34,
+                sy,
+                41,
+                if now { -14 } else { 14 },
+                if now {
+                    GREEN
+                } else if passed {
+                    INK
+                } else {
+                    MUTE
+                },
+            );
+            if i < 4 {
+                u.box_(
+                    xx + 71,
+                    sy + 12,
+                    spacing - 82,
+                    2,
+                    if passed { 0xbcdfd3 } else { EDGE },
+                );
+            }
+        }
+        let after = sy + if small { 38 } else { 52 };
+        u.box_(inner, after, iw, 1, EDGE);
+        let desc = after + dy;
+        u.txt("作品简介", inner, desc, 160, -17, INK);
+        if !trash {
+            u.btn("editblurb", "编辑简介", inner + iw - 99, desc - 3, 99, 9);
+        }
+        let foot = end - if small { 58 } else { 72 };
+        let blurb = s(&b["blurb"]);
+        if blurb.trim().is_empty() {
+            u.txt("还没有简介", inner, desc + 36, iw, 15, MUTE);
+        } else {
+            u.edit(
+                "!summary",
+                blurb,
+                inner,
+                desc + 32,
+                iw,
+                (foot - desc - 38).max(44),
+                15,
+            );
+        }
+        u.box_(inner, foot, iw, 1, EDGE);
+        let by = (foot + end - 34) / 2;
+        u.btn("backup", "导出备份", inner, by, 108, 0);
+        u.btn("export", "导出正文", inner + 120, by, 108, 0);
         u.btn(
             if trash { "delete" } else { "trash" },
             if trash {
@@ -503,24 +684,10 @@ impl App {
             } else {
                 "移入回收站"
             },
-            right + 210,
-            h - 114,
-            105,
+            inner + iw - 115,
+            by,
+            115,
             3,
-        );
-        u.btn(
-            if trash { "restore" } else { "open" },
-            if trash {
-                "恢复作品"
-            } else if yes(&b["done"]) {
-                "查看作品"
-            } else {
-                "继续写作  →"
-            },
-            right + rw - 128,
-            h - 114,
-            128,
-            1,
         );
     }
     fn studio(&self, u: &mut Ui) {
@@ -536,15 +703,38 @@ impl App {
         u.btn("export", "导出正文", w - 256, 18, 100, 0);
         u.btn("prefs", "偏好设置", w - 147, 18, 119, 0);
         if self.focus && self.stage == 3 {
-            u.btn("focus", "退出专注", w - 158, 90, 130, 2);
-            u.txt(s(&self.c()["title"]), 44, 86, w - 260, -22, INK);
+            let width = (w - 168).min(925);
+            let x = (w - width) / 2;
+            u.card(x - 42, 95, width + 84, h - 154);
+            u.btn("focus", "退出专注", x + width - 117, 119, 117, 2);
+            u.txt(
+                &format!(
+                    "第 {} 章    {}",
+                    first(b, self.vi) + self.ci,
+                    s(&self.c()["title"])
+                ),
+                x,
+                116,
+                width - 275,
+                -23,
+                INK,
+            );
+            u.txt(
+                &format!("本章 {} 字", count(&self.c()["body"])),
+                x + width - 248,
+                123,
+                125,
+                14,
+                MUTE,
+            );
+            u.box_(x, 173, width, 1, EDGE);
             u.edit(
                 &format!("{cp}/body"),
                 s(&self.c()["body"]),
-                55,
-                148,
-                w - 110,
-                h - 209,
+                x,
+                193,
+                width,
+                h - 278,
                 num(&self.lib()["size"]).clamp(14, 28) as i32,
             );
             return;
@@ -567,12 +757,13 @@ impl App {
             )
         }
         let y = 156;
-        let x = 28;
-        let left = (w / 4).clamp(240, 340);
-        let right = x + left + 38;
+        let x = 43;
+        let left = (w / 4 - 36).clamp(215, 304);
+        let right = x + left + 56;
         let rw = w - right - 51;
         let bottom = h - 110;
-        u.box_(right - 20, 146, rw + 40, bottom - 133, WHITE);
+        u.card(x - 15, 146, left + 30, bottom - 133);
+        u.card(right - 23, 146, rw + 46, bottom - 133);
         u.txt(&hint, 28, h - 79, w - 312, 14, MUTE);
         if self.stage < 4 {
             u.btn(
@@ -726,7 +917,17 @@ impl App {
                     .iter()
                     .rposition(|(i, j, _)| *i == self.vi && *j == self.ci)
                     .unwrap_or(0);
-                u.txt("章节目录", x, y, left, -18, INK);
+                u.icon("\u{e8fd}", x + 4, y + 11, 17, GREEN);
+                u.txt("章节目录", x + 32, y + 3, left - 100, -17, INK);
+                u.center(
+                    &format!("{} 章", chapters(b).count()),
+                    x + left - 62,
+                    y + 6,
+                    63,
+                    13,
+                    MUTE,
+                );
+                u.box_(x, 196, left, 1, EDGE);
                 u.select(
                     "chapter",
                     &list.into_iter().map(|(_, _, t)| t).collect::<Vec<_>>(),
@@ -793,17 +994,18 @@ impl App {
                         right,
                         163,
                         rw - 209,
-                        -18,
+                        -21,
                         INK,
                     );
                     u.btn("reference", "写作参考", right + rw - 202, 160, 99, 2);
                     u.btn("focus", "专注写作", right + rw - 94, 160, 94, 0);
-                    let bw = (rw - 40) / 6;
+                    let bw = ((rw - 40) / 6).min(115);
+                    u.box_(right, 248, rw, 1, EDGE);
                     for (i, (key, title)) in [
                         ("draft", "AI 写稿"),
                         ("review", "审稿"),
                         ("revise", "修稿"),
-                        ("memo", "纪要"),
+                        ("memo", "AI 纪要"),
                         ("savever", "保存版本"),
                         ("versions", "历史版本"),
                     ]
@@ -821,31 +1023,65 @@ impl App {
                         u.btn(
                             &cmd,
                             title,
-                            right + i as i32 * (bw + 8),
+                            if i < 4 {
+                                right + i as i32 * (bw + 8)
+                            } else {
+                                right + rw - (6 - i as i32) * (bw + 8) + 8
+                            },
                             205,
                             bw,
-                            if i == 0 { 1 } else { 0 },
+                            if i == 0 { 2 } else { 6 },
                         )
                     }
+                    let memo_y = bottom - if self.show_memo { 149 } else { 96 };
+                    let textwidth = (rw - 22).min(944);
                     u.edit(
                         &format!("{cp}/body"),
                         s(&c["body"]),
-                        right,
-                        250,
-                        rw,
-                        bottom - 397,
+                        right + (rw - textwidth) / 2,
+                        263,
+                        textwidth,
+                        memo_y - 276,
                         num(&self.lib()["size"]).clamp(14, 28) as i32,
                     );
-                    u.txt("章节纪要", right, bottom - 139, rw / 2, 13, MUTE);
-                    u.edit(
-                        &format!("{cp}/memo"),
-                        s(&c["memo"]),
+                    u.box_(right, memo_y, rw, 1, EDGE);
+                    u.btn(
+                        "togglememo",
+                        if self.show_memo {
+                            "收起纪要  ↑"
+                        } else {
+                            "章节纪要  ↓"
+                        },
                         right,
-                        bottom - 111,
-                        rw,
-                        55,
-                        14,
+                        memo_y + 4,
+                        98,
+                        9,
                     );
+                    if self.show_memo {
+                        u.edit(
+                            &format!("{cp}/memo"),
+                            s(&c["memo"]),
+                            right,
+                            memo_y + 41,
+                            rw,
+                            51,
+                            14,
+                        );
+                    } else {
+                        let memo = s(&c["memo"]);
+                        u.txt(
+                            if memo.is_empty() {
+                                "展开后记录本章要点，供下一章参考"
+                            } else {
+                                memo
+                            },
+                            right + 111,
+                            memo_y + 9,
+                            rw - 120,
+                            13,
+                            MUTE,
+                        );
+                    }
                     u.btn("prev", "上一章", right, bottom - 43, 87, 0);
                     u.btn("next", "下一章", right + 94, bottom - 43, 87, 0);
                     u.txt(

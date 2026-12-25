@@ -591,7 +591,7 @@ impl App {
             INK,
         );
         u.btn("cancelai", "返回编辑", w - 169, 18, 125, 0);
-        u.box_(23, 92, w - 46, h - 149, WHITE);
+        u.card(23, 92, w - 46, h - 149);
         u.txt(
             &format!(
                 "{}     ·     Skill  {}     ·     {}",
