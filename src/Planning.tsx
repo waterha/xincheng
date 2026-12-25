@@ -242,7 +242,7 @@ export function Planning({
           volume={v}
           settings={settings}
           close={() => generate(false)}
-          applied={edit}
+          applied={() => update()}
         />
       )}
       {syncing && (

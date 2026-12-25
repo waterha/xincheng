@@ -316,6 +316,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     章节大纲: c?.summary,
     前章大纲: prev?.summary,
     前章纪要: prev?.memo,
+    审稿意见: task === "revise" ? c?.review : undefined,
     前章末尾: writing ? prev?.body.slice(-1600) : undefined,
     正文: ["review", "revise", "memo", "blueprint"].includes(task)
       ? c?.body

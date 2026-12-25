@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useGenerationQueue } from "./GenerationQueue";
 import { Settings, Sparkles } from "lucide-react";
 import { Dialog } from "./Dialog";
 import type { Book, Library } from "./model";
@@ -28,10 +29,7 @@ export function VolumeGenerator({
   const [end, setEnd] = useState(book.volumes.length + 3);
   const [length, setLength] = useState(1500);
   const [prompt, setPrompt] = useState("");
-  const [error, report] = useState("");
-  const [busy, wait] = useState(false);
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
+  const queue = useGenerationQueue();
   const cfg = config(lib);
   const count = end - start + 1;
   const range = { start, end, length };
@@ -58,33 +56,46 @@ export function VolumeGenerator({
     prompt,
   );
   const valid = validVolumeRange(range);
-  function dismiss() {
-    if (busy && !confirm("生成仍在进行，关闭会停止生成。确定关闭？")) return;
-    controller.current?.abort();
+  const dismiss = close;
+  function generate() {
+    if (!valid) return;
+    const targetIds = book.volumes.slice(start - 1, end).map((v) => v.id);
+    queue.add({
+      title: `${book.title} · 第 ${start} 卷至第 ${end} 卷`,
+      field: "分卷大纲",
+      bookId: book.id,
+      available: () =>
+        targetIds.every((id) => book.volumes.some((v) => v.id === id)) &&
+        targetIds.every((id, i) => book.volumes[start - 1 + i]?.id === id),
+      run: async (signal, progress, commit) => {
+        const resolved = compose(
+          config(lib),
+          {
+            book,
+            task: "volumeBatch",
+            field: "分卷大纲",
+            value: "",
+            count,
+            volumeRange: range,
+            extra: `仅生成第 ${start} 卷至第 ${end} 卷，共 ${count} 卷，每卷约 ${length} 字。以范围内已有内容为依据扩写完整剧情，衔接前后卷。`,
+          },
+          prompt,
+        );
+        progress(`正在生成第 ${start} 卷至第 ${end} 卷`);
+        const raw = await completion(
+          resolved.profile,
+          sessionKeys.get(resolved.profile.id) ?? "",
+          resolved.messages,
+          AbortSignal.any([signal, AbortSignal.timeout(120000)]),
+        );
+        const generated = parseVolumeBatch(raw, count, length, start);
+        commit(() => {
+          applyVolumeOutlines(book, range, generated);
+          applied();
+        });
+      },
+    });
     close();
-  }
-  async function generate() {
-    if (!valid || busy) return;
-    wait(true);
-    report("");
-    const ctrl = (controller.current = new AbortController());
-    try {
-      const raw = await completion(
-        request.profile,
-        sessionKeys.get(request.profile.id) ?? "",
-        request.messages,
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(120000)]),
-      );
-      if (ctrl.signal.aborted) return;
-      const generated = parseVolumeBatch(raw, count, length, start);
-      applyVolumeOutlines(book, range, generated);
-      applied();
-      close();
-    } catch (e) {
-      report(ctrl.signal.aborted ? "已停止生成。" : (e as Error).message);
-    } finally {
-      wait(false);
-    }
   }
   return (
     <Dialog title="AI 生成分卷大纲" close={dismiss}>
@@ -98,7 +109,6 @@ export function VolumeGenerator({
               min={1}
               step={1}
               value={start}
-              disabled={busy}
               onChange={(e) => setStart(Number(e.target.value))}
             />
           </label>
@@ -109,7 +119,6 @@ export function VolumeGenerator({
               min={start || 1}
               step={1}
               value={end}
-              disabled={busy}
               onChange={(e) => setEnd(Number(e.target.value))}
             />
           </label>
@@ -120,7 +129,6 @@ export function VolumeGenerator({
               min={1000}
               step={100}
               value={length}
-              disabled={busy}
               onChange={(e) => setLength(Number(e.target.value))}
             />
           </label>
@@ -143,7 +151,6 @@ export function VolumeGenerator({
           补充要求（选填）
           <textarea
             rows={2}
-            disabled={busy}
             value={prompt}
             placeholder="例如，前期埋下身世线索，第三卷集中揭晓。"
             onChange={(e) => setPrompt(e.target.value)}
@@ -154,12 +161,7 @@ export function VolumeGenerator({
             规划模型 · {request.profile.model || "未配置"} / {request.source}
             模板 / {request.skill?.name || "未绑定 Skill"}
           </small>
-          <button
-            className="icon"
-            aria-label="设置助手"
-            disabled={busy}
-            onClick={settings}
-          >
+          <button className="icon" aria-label="设置助手" onClick={settings}>
             <Settings />
           </button>
         </div>
@@ -169,34 +171,17 @@ export function VolumeGenerator({
             {request.references}
           </div>
         )}
-        {error && (
-          <p className="danger" role="alert">
-            {error}
-          </p>
-        )}
         <footer>
-          {busy ? (
-            <button onClick={() => controller.current?.abort()}>
-              停止生成
+          <button onClick={dismiss}>取消</button>
+          {!request.profile.endpoint || !request.profile.model ? (
+            <button className="primary" onClick={settings}>
+              配置模型
             </button>
           ) : (
-            <>
-              <button onClick={dismiss}>取消</button>
-              {!request.profile.endpoint || !request.profile.model ? (
-                <button className="primary" onClick={settings}>
-                  配置模型
-                </button>
-              ) : (
-                <button
-                  className="primary"
-                  disabled={!valid}
-                  onClick={generate}
-                >
-                  <Sparkles />
-                  开始生成
-                </button>
-              )}
-            </>
+            <button className="primary" disabled={!valid} onClick={generate}>
+              <Sparkles />
+              开始生成
+            </button>
           )}
         </footer>
       </div>

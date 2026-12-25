@@ -11,6 +11,87 @@
   --gutter: clamp(28px, 3.6vw, 68px);
   font-size: 14px;
 }
+.generationQueue {
+  position: fixed;
+  inset: 82px 18px auto auto;
+  padding: 0;
+  width: 316px;
+  max-height: calc(100dvh - 106px);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 36px #202a281a;
+  z-index: 30;
+  overflow: hidden;
+}
+.generationQueue header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.generationQueue header small {
+  flex: 1;
+}
+.generationQueue footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.generationTasks {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px;
+}
+.generationTask {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.generationTask:last-child {
+  border-bottom: 0;
+}
+.generationTask > b {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.generationTask .row {
+  gap: 6px;
+  font-size: 13px;
+  margin-top: 7px;
+}
+.generationTask small {
+  display: block;
+  margin-top: 8px;
+}
+.generationTask.running .row,
+.generationTask.succeeded .row {
+  color: var(--green);
+}
+.generationTask.failed .row {
+  color: #b54738;
+}
+.generationQueue.collapsed {
+  top: auto;
+  bottom: 20px;
+}
+@media (min-width: 1180px) {
+  body:has(.generationQueue:not(.collapsed)) .studio {
+    margin-right: 350px;
+  }
+}
+@media (max-width: 1179px) {
+  .generationQueue {
+    top: auto;
+    bottom: 16px;
+    max-height: 42dvh;
+    width: min(316px, calc(100vw - 32px));
+    right: 16px;
+  }
+}
 * {
   box-sizing: border-box;
 }

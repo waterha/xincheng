@@ -247,13 +247,7 @@ export function Studio({
               />
               {actions(items, x, i)}
             </div>
-            {text(
-              x,
-              "summary",
-              "本卷走向",
-              "本卷的主要事件、转折与收束…",
-              14,
-            )}
+            {text(x, "summary", "本卷走向", "本卷的主要事件、转折与收束…", 14)}
           </div>
         ))}
       </>
@@ -566,6 +560,7 @@ export function Studio({
               <section className="panel ref">
                 <h3>写作参考</h3>
                 {reference("章节大纲", c.summary, true)}
+                {c.review && reference("审稿意见", c.review, true)}
                 <div className="field">
                   <div className="row between">
                     <b>章节纪要</b>
@@ -717,7 +712,8 @@ export function Studio({
       {versions && c && (
         <Dialog title="章节版本" close={() => showVersions(false)}>
           <p className="muted">
-            保留最近 10 份正文。应用 AI 生成内容和恢复旧稿前，会自动保存当前正文。
+            保留最近 10 份正文。应用 AI
+            生成内容和恢复旧稿前，会自动保存当前正文。
           </p>
           <button
             className="outline"

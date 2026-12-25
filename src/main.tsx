@@ -1,4 +1,13 @@
-import { useState, useEffect, useReducer, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useReducer,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { GenerationQueue } from "./generationJobs";
+import { GenerationContext, GenerationQueuePanel } from "./GenerationQueue";
 import { createRoot } from "react-dom/client";
 import {
   desktop,
@@ -88,6 +97,24 @@ let revision = "",
   timer = 0,
   pending = 0;
 function App({ lib }: { lib: Library }) {
+  const [generationQueue] = useState(
+    () =>
+      new GenerationQueue(
+        (id) => !id || lib.books.some((book) => book.id === id && !book.trash),
+        (id) => {
+          const book = lib.books.find((book) => book.id === id);
+          if (book) {
+            book.modified = Date.now();
+            book.done = false;
+          }
+          save(book);
+        },
+      ),
+  );
+  const queueVersion = useSyncExternalStore(
+    generationQueue.subscribe,
+    generationQueue.snapshot,
+  );
   const [, redraw] = useReducer((n) => n + 1, 0);
   const [page, setPage] = useState(0),
     [mobile, setMobile] = useState(false),
@@ -108,6 +135,25 @@ function App({ lib }: { lib: Library }) {
     [note, setNote] = useState<Note>(),
     [msg, notify] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  function writeGeneratedNote(
+    original: Note,
+    field: "title" | "body",
+    value: string,
+  ) {
+    const existing = lib.notes.find((entry) => entry.id === original.id);
+    const draft =
+      existing ??
+      (noteRef.current?.id === original.id ? noteRef.current : original);
+    const result = { ...draft, [field]: value };
+    if (existing) Object.assign(existing, result);
+    else lib.notes.unshift(result);
+    setNote((current) =>
+      current?.id === original.id ? { ...current, [field]: value } : current,
+    );
+    save();
+  }
   const books = active
     ? []
     : lib.books.filter((b) => !b.trash).sort((a, b) => b.modified - a.modified);
@@ -258,8 +304,10 @@ function App({ lib }: { lib: Library }) {
       : "已保存到本地";
   useEffect(() => {
     if (desktop && !active && !edit && !loading && !dirty && !pending && !issue)
-      lib.books.forEach(releaseText);
-  }, [active, edit, loading, status]);
+      lib.books
+        .filter((book) => !generationQueue.hasPending(book.id))
+        .forEach(releaseText);
+  }, [active, edit, loading, status, queueVersion]);
   async function moveLocalBook(b: Book) {
     setLoading(true);
     try {
@@ -344,7 +392,16 @@ function App({ lib }: { lib: Library }) {
     }
   };
   return (
-    <AskAI.Provider value={(r) => setRequest({ ...r, book: r.book ?? active })}>
+    <AIProviders
+      queue={generationQueue}
+      ask={(r) =>
+        setRequest({
+          ...r,
+          book: (r.book ?? active) ? { ...(r.book ?? active)! } : undefined,
+        })
+      }
+    >
+      <GenerationQueuePanel queue={generationQueue} />
       {active ? (
         <Studio
           book={active}
@@ -745,7 +802,7 @@ function App({ lib }: { lib: Library }) {
                   field="笔记标题"
                   extra={note.body}
                   value={note.title}
-                  change={(title) => setNote({ ...note, title })}
+                  change={(title) => writeGeneratedNote(note, "title", title)}
                 />
               </span>
               <input
@@ -764,7 +821,7 @@ function App({ lib }: { lib: Library }) {
                   field="笔记内容"
                   extra={note.title}
                   value={note.body}
-                  change={(body) => setNote({ ...note, body })}
+                  change={(body) => writeGeneratedNote(note, "body", body)}
                 />
               </span>
               <textarea
@@ -934,7 +991,22 @@ function App({ lib }: { lib: Library }) {
           {active && <button onClick={() => backup(active)}>导出备份</button>}
         </div>
       )}
-    </AskAI.Provider>
+    </AIProviders>
+  );
+}
+function AIProviders({
+  queue,
+  ask,
+  children,
+}: {
+  queue: GenerationQueue;
+  ask: (request: Request) => void;
+  children: ReactNode;
+}) {
+  return (
+    <GenerationContext.Provider value={queue}>
+      <AskAI.Provider value={ask}>{children}</AskAI.Provider>
+    </GenerationContext.Provider>
   );
 }
 function Brand() {

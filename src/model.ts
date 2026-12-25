@@ -18,6 +18,7 @@ export type Chapter = Item & {
   savedChars?: number;
   body: string;
   memo?: string;
+  review?: string;
   checked: boolean;
   versions: { date: number; body: string }[];
 };
@@ -291,6 +292,7 @@ export function restore(text: string) {
     v.chapters = x.chapters.map((z) => {
       const c = read(chapter(), z);
       if (typeof z.memo === "string") c.memo = z.memo;
+      if (typeof z.review === "string") c.review = z.review;
       c.versions = (z.versions ?? [])
         .slice(0, 10)
         .map((entry) => read({ body: "", date: 0 }, entry));
