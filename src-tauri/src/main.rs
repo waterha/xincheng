@@ -6,6 +6,184 @@ mod library;
 use std::path::{Path, PathBuf};
 use tauri::{ipc::Response, Manager};
 
+#[cfg(windows)]
+#[tauri::command]
+async fn api_request(
+    url: String,
+    method: String,
+    headers: std::collections::HashMap<String, String>,
+    body: Option<String>,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || winhttp_request(url, method, headers, body))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[cfg(windows)]
+fn winhttp_request(
+    url: String,
+    method: String,
+    headers: std::collections::HashMap<String, String>,
+    body: Option<String>,
+) -> Result<serde_json::Value, String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::Networking::WinHttp::*;
+
+    let (secure, authority) = if let Some(rest) = url.strip_prefix("https://") {
+        (true, rest)
+    } else if let Some(rest) = url.strip_prefix("http://") {
+        (false, rest)
+    } else {
+        return Err("API 地址必须使用 HTTPS。".into());
+    };
+    let boundary = authority.find(['/', '?', '#']).unwrap_or(authority.len());
+    let (authority, tail) = authority.split_at(boundary);
+    if authority.is_empty() || authority.contains('@') || tail.contains('#') {
+        return Err("API 地址格式无效。".into());
+    }
+    let (host, port) = if authority.starts_with('[') {
+        let end = authority.find(']').ok_or("API 地址中的 IPv6 主机无效。")?;
+        let host = &authority[1..end];
+        let port = authority[end + 1..]
+            .strip_prefix(':')
+            .map(str::parse::<u16>)
+            .transpose()
+            .map_err(|_| "API 端口无效。")?
+            .unwrap_or(if secure { 443 } else { 80 });
+        (host, port)
+    } else if let Some((host, port)) = authority.rsplit_once(':') {
+        (host, port.parse::<u16>().map_err(|_| "API 端口无效。")?)
+    } else {
+        (authority, if secure { 443 } else { 80 })
+    };
+    if !secure && host != "localhost" && host != "127.0.0.1" && host != "::1" {
+        return Err("HTTP 仅允许本机 API 地址。".into());
+    }
+    let object = if tail.is_empty() {
+        "/".to_owned()
+    } else if tail.starts_with('?') {
+        format!("/{tail}")
+    } else {
+        tail.to_owned()
+    };
+    let verb = method.to_uppercase();
+    if verb != "GET" && verb != "POST" {
+        return Err("不支持的 API 请求方法。".into());
+    }
+    if headers
+        .iter()
+        .any(|(name, value)| name.contains(['\r', '\n', ':']) || value.contains(['\r', '\n']))
+    {
+        return Err("API 请求头格式无效。".into());
+    }
+    let header_text = headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}\r\n"))
+        .collect::<String>();
+    let body = body.unwrap_or_default();
+    let wide = |text: &str| -> Vec<u16> { text.encode_utf16().chain(std::iter::once(0)).collect() };
+    let agent = wide("Xincheng/1.0");
+    let host_w = wide(host);
+    let verb_w = wide(&verb);
+    let object_w = wide(&object);
+    let header_w = wide(&header_text);
+
+    unsafe {
+        let session = WinHttpOpen(
+            PCWSTR(agent.as_ptr()),
+            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+            PCWSTR::null(),
+            PCWSTR::null(),
+            0,
+        );
+        if session.is_null() {
+            return Err("WinHTTP 初始化失败。".into());
+        }
+        let result = (|| {
+            let connection = WinHttpConnect(session, PCWSTR(host_w.as_ptr()), port, 0);
+            if connection.is_null() {
+                return Err("连接 API 服务器失败。".into());
+            }
+            let request = WinHttpOpenRequest(
+                connection,
+                PCWSTR(verb_w.as_ptr()),
+                PCWSTR(object_w.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                std::ptr::null(),
+                if secure {
+                    WINHTTP_FLAG_SECURE
+                } else {
+                    WINHTTP_OPEN_REQUEST_FLAGS(0)
+                },
+            );
+            if request.is_null() {
+                let _ = WinHttpCloseHandle(connection);
+                return Err("创建 API 请求失败。".into());
+            }
+            let result = (|| {
+                WinHttpSendRequest(
+                    request,
+                    if header_text.is_empty() {
+                        None
+                    } else {
+                        Some(&header_w)
+                    },
+                    if body.is_empty() {
+                        None
+                    } else {
+                        Some(body.as_ptr() as *const _)
+                    },
+                    body.len() as u32,
+                    body.len() as u32,
+                    0,
+                )
+                .map_err(|e| format!("发送 API 请求失败：{e}"))?;
+                WinHttpReceiveResponse(request, std::ptr::null_mut())
+                    .map_err(|e| format!("读取 API 响应失败：{e}"))?;
+                let mut status = 0u32;
+                let mut status_size = std::mem::size_of::<u32>() as u32;
+                WinHttpQueryHeaders(
+                    request,
+                    WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                    PCWSTR::null(),
+                    Some(&mut status as *mut _ as *mut _),
+                    &mut status_size,
+                    std::ptr::null_mut(),
+                )
+                .map_err(|e| format!("读取 API 状态失败：{e}"))?;
+                let mut bytes = Vec::new();
+                loop {
+                    let mut available = 0u32;
+                    WinHttpQueryDataAvailable(request, &mut available)
+                        .map_err(|e| format!("读取 API 数据失败：{e}"))?;
+                    if available == 0 {
+                        break;
+                    }
+                    let start = bytes.len();
+                    bytes.resize(start + available as usize, 0);
+                    let mut read = 0u32;
+                    WinHttpReadData(
+                        request,
+                        bytes[start..].as_mut_ptr() as *mut _,
+                        available,
+                        &mut read,
+                    )
+                    .map_err(|e| format!("读取 API 数据失败：{e}"))?;
+                    bytes.truncate(start + read as usize);
+                }
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                Ok(serde_json::json!({"status": status, "body": text}))
+            })();
+            let _ = WinHttpCloseHandle(request);
+            let _ = WinHttpCloseHandle(connection);
+            result
+        })();
+        let _ = WinHttpCloseHandle(session);
+        result
+    }
+}
+
 async fn with_library<T: Send + 'static>(
     app: tauri::AppHandle,
     path: Option<PathBuf>,
@@ -114,7 +292,9 @@ fn main() {
             folders::show_folder,
             load_library,
             load_manuscript,
-            save_library
+            save_library,
+            #[cfg(windows)]
+            api_request
         ])
         .run(tauri::generate_context!())
         .expect("无法启动星程写作");

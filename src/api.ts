@@ -1,3 +1,5 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+
 export const protocols = {
   chat: "OpenAI 兼容 · Chat Completions",
   responses: "OpenAI Responses",
@@ -47,11 +49,6 @@ export const providers: Record<
   opencode: {
     name: "OpenCode Go",
     endpoint: "https://opencode.ai/inference/go/openai/v1",
-    protocol: "chat",
-  },
-  fastaitoken: {
-    name: "FastAIToken（中转站）",
-    endpoint: "https://www.fastaitoken.com/v1",
     protocol: "chat",
   },
   novelai: {
@@ -346,27 +343,46 @@ async function request(
   signal: AbortSignal,
   body?: object,
 ) {
-  let res: Response;
+  const requestHeaders = {
+    ...headers(p, key.trim()),
+    ...(body ? { "Content-Type": "application/json" } : {}),
+  };
+  let status: number;
+  let text: string;
   try {
-    res = await fetch(url, {
-      method: body ? "POST" : "GET",
-      signal,
-      redirect: "error",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      cache: "no-store",
-      headers: {
-        ...headers(p, key.trim()),
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: JSON.stringify(body),
-    });
+    if (isTauri()) {
+      const result = await invoke<{ status: number; body: string }>(
+        "api_request",
+        {
+          url: url.href,
+          method: body ? "POST" : "GET",
+          headers: requestHeaders,
+          body: body ? JSON.stringify(body) : null,
+        },
+      );
+      status = result.status;
+      text = result.body;
+    } else {
+      const res = await fetch(url, {
+        method: body ? "POST" : "GET",
+        signal,
+        redirect: "error",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+        headers: requestHeaders,
+        body: JSON.stringify(body),
+      });
+      status = res.status;
+      text = await res.text();
+    }
   } catch (e) {
     if (signal.aborted) throw signal.reason;
+    if (isTauri() && (e as Error).message)
+      throw Error("连接 API 失败：" + (e as Error).message);
     throw Error("无法连接，请检查网络、服务地址和跨域权限（CORS）。");
   }
-  const text = await res.text();
-  if (!res.ok) throw failure(res.status, text);
+  if (status < 200 || status >= 300) throw failure(status, text);
   if (text.trimStart().startsWith("<"))
     throw Error("接口返回了网页，请填写 API 地址并检查路径。");
   let data;
@@ -375,7 +391,7 @@ async function request(
   } catch {
     throw Error("接口未返回有效 JSON，请检查调用协议。");
   }
-  if (data?.error) throw failure(data.error.code || res.status, text);
+  if (data?.error) throw failure(data.error.code || status, text);
   return data;
 }
 
