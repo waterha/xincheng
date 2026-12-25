@@ -9,9 +9,10 @@ import {
   RotateCcw,
   Copy,
   Check,
+  ChevronRight,
 } from "lucide-react";
 import { Models, profileLabel } from "./Models";
-import { validateProfile } from "./api";
+import { setNetworkProxy, validateProfile } from "./api";
 import { desktop } from "./storage";
 import { Dialog } from "./ui";
 import { type Book, type Library, uid } from "./model";
@@ -55,6 +56,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
     [error, setError] = useState("");
   const [cfg] = useState(() => {
     const draft = structuredClone(config(lib));
+    draft.proxy ??= { enabled: false, host: "", port: 7890 };
     if (book) draft.books[book.id] ??= emptyScope();
     return draft;
   });
@@ -79,6 +81,14 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
         general.goal > 999999
       )
         throw Error("每日目标须为 1 至 999999 的整数。");
+      if (
+        cfg.proxy?.enabled &&
+        (!cfg.proxy.host.trim() ||
+          !Number.isInteger(cfg.proxy.port) ||
+          cfg.proxy.port < 1 ||
+          cfg.proxy.port > 65535)
+      )
+        throw Error("启用代理时，请填写有效的代理地址和 1 至 65535 的端口。");
       const configured = cfg.profiles.filter(
         (p) => p.model.trim() || p.endpoint.trim() || keys.get(p.id)?.trim(),
       );
@@ -116,6 +126,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
         model: cfg.profiles[0].model,
       });
       save();
+      setNetworkProxy(cfg.proxy);
       close();
     } catch (e) {
       setError((e as Error).message);
@@ -245,19 +256,66 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
             </>
           )}
           {tab === 1 && (
-            <Models
-              profiles={cfg.profiles}
-              selected={selected}
-              select={setSelected}
-              keys={keys}
-              refresh={refresh}
-              remove={(id) => {
-                unbind(id, "routes");
-                keys.delete(id);
-                cfg.profiles = cfg.profiles.filter((p) => p.id !== id);
-                refresh();
-              }}
-            />
+            <>
+              <Models
+                profiles={cfg.profiles}
+                selected={selected}
+                select={setSelected}
+                keys={keys}
+                refresh={refresh}
+                remove={(id) => {
+                  unbind(id, "routes");
+                  keys.delete(id);
+                  cfg.profiles = cfg.profiles.filter((p) => p.id !== id);
+                  refresh();
+                }}
+              />
+              <details className="apiAdvanced">
+                <summary>
+                  <ChevronRight />
+                  网络代理
+                  <span className="muted">可连接需要代理的模型服务</span>
+                </summary>
+                <div className="two">
+                  <label>
+                    代理地址
+                    <input
+                      value={cfg.proxy?.host ?? ""}
+                      placeholder="127.0.0.1"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        cfg.proxy!.host = e.target.value;
+                        refresh();
+                      }}
+                    />
+                  </label>
+                  <label>
+                    代理端口
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={cfg.proxy?.port ?? 7890}
+                      onChange={(e) => {
+                        cfg.proxy!.port = Number(e.target.value) || 7890;
+                        refresh();
+                      }}
+                    />
+                  </label>
+                </div>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={cfg.proxy?.enabled ?? false}
+                    onChange={(e) => {
+                      cfg.proxy!.enabled = e.target.checked;
+                      refresh();
+                    }}
+                  />
+                  启用 HTTP 代理
+                </label>
+              </details>
+            </>
           )}
           {tab === 2 && (
             <>

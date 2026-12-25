@@ -11,6 +11,7 @@ import {
 } from "./model";
 import { linkFor, textBook, type FolderLink, type Source } from "./folderBook";
 import { attachText, prepareSave } from "./manuscripts";
+import { setNetworkProxy } from "./api";
 
 export const desktop = isTauri();
 const key = "xincheng-v1";
@@ -101,7 +102,11 @@ export async function readBookFolder(path: string, link?: FolderLink) {
   return b;
 }
 export async function loadLibrary(): Promise<Stored | undefined> {
-  if (!desktop) return get<Stored>(key);
+  if (!desktop) {
+    const saved = await get<Stored>(key);
+    setNetworkProxy(saved?.lib?.ai?.proxy);
+    return saved;
+  }
   const saved = await readJson("load_library");
   if (saved === null) return;
   index(saved);
@@ -116,6 +121,7 @@ export async function loadLibrary(): Promise<Stored | undefined> {
       unavailable.push(link);
     }
   }
+  setNetworkProxy(saved.lib.ai?.proxy);
   return saved;
 }
 
@@ -167,12 +173,14 @@ export async function saveLibrary(previous: string, next: Stored) {
     }
     await write(previous, patch.data, null);
     patch.committed();
+    setNetworkProxy(next.lib.ai?.proxy);
     return;
   }
   await update<Stored>(key, (stored) => {
     if ((stored?.revision ?? "") !== previous) throw Error("conflict");
     return next;
   });
+  setNetworkProxy(next.lib.ai?.proxy);
 }
 
 export function beforeClose(save: () => Promise<boolean>) {

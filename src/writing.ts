@@ -119,6 +119,7 @@ export type AIConfig = {
   global: Scope;
   books: Record<string, Scope>;
   profiles: Profile[];
+  proxy?: { enabled: boolean; host: string; port: number };
 };
 export const emptyScope = (): Scope => ({
   skills: [],

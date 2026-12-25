@@ -87,6 +87,11 @@ export type Profile = {
 };
 type Message = { role: string; content: string };
 export type ModelInfo = { id: string; context?: number; capacity?: number };
+export type NetworkProxy = { enabled: boolean; host: string; port: number };
+let networkProxy: NetworkProxy = { enabled: false, host: "", port: 7890 };
+export function setNetworkProxy(proxy?: NetworkProxy) {
+  networkProxy = proxy ?? { enabled: false, host: "", port: 7890 };
+}
 
 export function verifyEndpoint(endpoint: string) {
   let url: URL;
@@ -358,6 +363,7 @@ async function request(
           method: body ? "POST" : "GET",
           headers: requestHeaders,
           body: body ? JSON.stringify(body) : null,
+          proxy: networkProxy,
         },
       );
       status = result.status;

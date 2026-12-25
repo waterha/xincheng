@@ -13,10 +13,19 @@ async fn api_request(
     method: String,
     headers: std::collections::HashMap<String, String>,
     body: Option<String>,
+    proxy: Option<ProxyRequest>,
 ) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || winhttp_request(url, method, headers, body))
+    tauri::async_runtime::spawn_blocking(move || winhttp_request(url, method, headers, body, proxy))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[cfg(windows)]
+#[derive(serde::Deserialize)]
+struct ProxyRequest {
+    enabled: bool,
+    host: String,
+    port: u16,
 }
 
 #[cfg(windows)]
@@ -25,6 +34,7 @@ fn winhttp_request(
     method: String,
     headers: std::collections::HashMap<String, String>,
     body: Option<String>,
+    proxy: Option<ProxyRequest>,
 ) -> Result<serde_json::Value, String> {
     use windows::core::PCWSTR;
     use windows::Win32::Networking::WinHttp::*;
@@ -86,14 +96,47 @@ fn winhttp_request(
     let host_w = wide(host);
     let verb_w = wide(&verb);
     let object_w = wide(&object);
-    let header_w = wide(&header_text);
+    let header_w: Vec<u16> = header_text.encode_utf16().collect();
+    let proxy = proxy.filter(|value| value.enabled);
+    let proxy_host = proxy
+        .map(|value| {
+            let host = value
+                .host
+                .trim()
+                .trim_start_matches('[')
+                .trim_end_matches(']');
+            if host.is_empty() || value.port == 0 || host.contains(['/', '@', '\\']) {
+                return Err("代理地址或端口无效。".to_owned());
+            }
+            Ok((host.to_owned(), value.port))
+        })
+        .transpose()?;
+    let proxy_url = proxy_host.map(|(host, port)| {
+        if host.contains(':') {
+            format!("http://[{host}]:{port}")
+        } else {
+            format!("http://{host}:{port}")
+        }
+    });
+    let proxy_w = proxy_url.as_deref().map(wide);
+    let bypass_w = wide("<local>;localhost;127.*;[::1]");
 
     unsafe {
         let session = WinHttpOpen(
             PCWSTR(agent.as_ptr()),
-            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-            PCWSTR::null(),
-            PCWSTR::null(),
+            if proxy_w.is_some() {
+                WINHTTP_ACCESS_TYPE_NAMED_PROXY
+            } else {
+                WINHTTP_ACCESS_TYPE_DEFAULT_PROXY
+            },
+            proxy_w
+                .as_ref()
+                .map_or(PCWSTR::null(), |value| PCWSTR(value.as_ptr())),
+            if proxy_w.is_some() {
+                PCWSTR(bypass_w.as_ptr())
+            } else {
+                PCWSTR::null()
+            },
             0,
         );
         if session.is_null() {
