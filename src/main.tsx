@@ -52,6 +52,7 @@ import {
 } from "./model";
 import { loadPagekin } from "./pagekin";
 import { examples } from "./examples";
+import { tagList } from "./genres";
 import { Dialog, BookInfo, Cover } from "./ui";
 import { Preferences } from "./Preferences";
 import { AskAI, Assist, Assistant, type Request } from "./Assistant";
@@ -99,7 +100,8 @@ function App({ lib }: { lib: Library }) {
             ? b.trash
             : !b.trash &&
               (!filter || b.done === (filter === 2)) &&
-              (b.title + b.genre)
+              [b.title, b.genre, ...tagList(b)]
+                .join(" ")
                 .toLowerCase()
                 .includes(search.trim().toLowerCase()),
         )
@@ -626,6 +628,7 @@ function App({ lib }: { lib: Library }) {
               save();
             } else {
               const b = book(data.title, data.genre, data.cover);
+              b.tags = data.tags;
               lib.books.unshift(b);
               go(0);
               open(b);

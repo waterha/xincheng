@@ -30,7 +30,6 @@ import {
   workflow,
   planned,
   described,
-  genres,
   volume,
   item,
   current,
@@ -44,6 +43,7 @@ import {
   backup,
   manuscript,
 } from "./model";
+import { GenreField } from "./GenreField";
 import { Planning } from "./Planning";
 import type { Task } from "./writing";
 const fieldTasks: Record<string, Task> = {
@@ -395,38 +395,15 @@ export function Studio({
                     编辑书名与封面
                   </button>
                 </div>
-                <label>
-                  <span className="row between">
-                    类型
-                    <Assist
-                      task="name"
-                      short={16}
-                      field="类型"
-                      value={b.genre}
-                      change={(value) => {
-                        b.genre = value;
-                        update();
-                      }}
-                    />
-                  </span>
-                  <input
-                    aria-label="类型"
-                    list="types"
-                    maxLength={16}
-                    value={b.genre}
-                    placeholder="选择或输入类型"
-                    onChange={(e) => {
-                      b.genre = e.target.value;
-                      update();
-                    }}
-                  />
-                </label>
-                <datalist id="types">
-                  {genres.map((g) => (
-                    <option key={g}>{g}</option>
-                  ))}
-                </datalist>
               </div>
+              <GenreField
+                book={b}
+                label="本书类型"
+                change={(value) => {
+                  Object.assign(b, value);
+                  update();
+                }}
+              />
               {text(
                 b,
                 "rules",

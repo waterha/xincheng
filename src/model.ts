@@ -5,20 +5,7 @@ export const checks = [
   "伏笔与支线已回收",
   "全文已通读校对",
 ];
-export const genres = [
-  "玄幻",
-  "仙侠",
-  "武侠",
-  "奇幻",
-  "悬疑",
-  "科幻",
-  "都市",
-  "言情",
-  "青春",
-  "历史",
-  "现实",
-  "其他",
-];
+import { readTags, type Tags } from "./genres.ts";
 export type Item = { id: string; title: string; summary: string };
 export type Chapter = Item & {
   body: string;
@@ -31,6 +18,7 @@ export type Book = {
   id: string;
   title: string;
   genre: string;
+  tags?: Tags;
   cover: number;
   created: number;
   modified: number;
@@ -261,6 +249,7 @@ export function restore(text: string) {
     !Number.isInteger(b.step)
   )
     throw Error();
+  if (src.tags !== undefined) b.tags = readTags(src.tags);
   if (typeof src.outline === "string") b.outline = src.outline;
   b.tasks = checks.map((_, i) => src.tasks[i] === true);
   b.cast = src.cast.map((x) => read(item(), x));

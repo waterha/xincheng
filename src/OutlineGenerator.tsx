@@ -62,7 +62,7 @@ export function OutlineGenerator({
   } = inspectRange(book, v, range);
   const complete = drafts.length === count && !invalid;
   const cfg = config(lib);
-  const { profile, skill, source, messages } = outlineRequest(
+  const { profile, skill, source, messages, references } = outlineRequest(
     cfg,
     book,
     v,
@@ -217,6 +217,12 @@ export function OutlineGenerator({
                 <Settings />
               </button>
             </div>
+            {!invalid && references && (
+              <div className="aiSources">
+                <b>本次参考</b>
+                {references}
+              </div>
+            )}
             {!invalid && (
               <details>
                 <summary>

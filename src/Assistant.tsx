@@ -66,7 +66,7 @@ export function Assistant({
     [task, setTask] = useState(req.task);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const { profile, skill, source, messages, stage } = compose(
+  const { profile, skill, source, messages, references, stage } = compose(
     config(lib),
     { ...req, task },
     prompt,
@@ -150,6 +150,12 @@ export function Assistant({
         <small>
           {tasks[task][0]} · {source}模板　/　Skill · {skill?.name || "未绑定"}
         </small>
+        {references && (
+          <div className="aiSources">
+            <b>本次参考</b>
+            {references}
+          </div>
+        )}
         <label>
           创作指令
           <textarea

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { Dialog } from "./Dialog";
 export { Dialog } from "./Dialog";
-import { genres, type Book } from "./model";
+import { book, type Book } from "./model";
+import { GenreField } from "./GenreField";
 import { Assist } from "./Assistant";
 export function Cover({ title, cover }: { title: string; cover: number }) {
   return (
@@ -11,7 +12,7 @@ export function Cover({ title, cover }: { title: string; cover: number }) {
     </div>
   );
 }
-export type Info = Pick<Book, "title" | "genre" | "cover">;
+export type Info = Pick<Book, "title" | "genre" | "tags" | "cover">;
 export function BookInfo({
   initial,
   close,
@@ -22,8 +23,11 @@ export function BookInfo({
   submit: (data: Info) => void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? ""),
+    [base] = useState(() => initial ?? book("", "", 3)),
+    [tags, setTags] = useState(initial?.tags),
     [genre, setGenre] = useState(initial?.genre ?? ""),
     [cover, setCover] = useState(initial?.cover ?? 3);
+  const draft = { ...base, title, genre, tags, cover };
   return (
     <Dialog title={initial ? "编辑书籍信息" : "新建书籍"} close={close}>
       <form
@@ -33,6 +37,7 @@ export function BookInfo({
             submit({
               title: title.trim(),
               genre: genre.trim(),
+              tags,
               cover,
             });
         }}
@@ -45,8 +50,7 @@ export function BookInfo({
               task="name"
               short={50}
               value={title}
-              book={initial}
-              extra={"类型：" + genre}
+              book={draft}
               change={setTitle}
             />
           </span>
@@ -60,33 +64,14 @@ export function BookInfo({
             onChange={(e) => setTitle(e.target.value)}
           />
         </label>
-        <label>
-          <span className="row between">
-            作品类型
-            <Assist
-              field="作品类型"
-              task="name"
-              short={16}
-              value={genre}
-              book={initial}
-              extra={"书名：" + title}
-              change={setGenre}
-            />
-          </span>
-          <input
-            aria-label="作品类型"
-            list="genres"
-            maxLength={16}
-            placeholder="选择或输入类型"
-            value={genre}
-            onChange={(e) => setGenre(e.target.value)}
-          />
-        </label>
-        <datalist id="genres">
-          {genres.map((g) => (
-            <option key={g}>{g}</option>
-          ))}
-        </datalist>
+        <GenreField
+          label="作品类型"
+          book={draft}
+          change={(value) => {
+            setGenre(value.genre);
+            setTags(value.tags);
+          }}
+        />
         <label>书籍封面</label>
         <div className="covers">
           {[0, 1, 2, 3, 4, 5].map((i) => (

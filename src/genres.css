@@ -1,0 +1,192 @@
+.aiSources {
+  background: #f3f8f6;
+  color: #526860;
+  line-height: 1.85;
+  padding: 10px 13px;
+  font-size: 13px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.aiSources b {
+  margin-right: 10px;
+  color: var(--green);
+}
+.genreField {
+  margin-top: 19px;
+}
+.genreField > .row:first-child {
+  margin-bottom: 8px;
+}
+.genreField .outline {
+  height: 44px;
+  padding: 0 13px;
+  color: var(--green);
+}
+.genreLine,
+.genreSelection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.genreLine {
+  margin-top: 10px;
+}
+.genreLine small {
+  margin-right: 4px;
+}
+.genreLine button,
+.genreSelection button {
+  border-radius: 6px;
+  background: var(--mint);
+  color: var(--green);
+  padding: 4px 8px;
+  font-size: 13px;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.genreLine svg,
+.genreSelection svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+dialog:has(> section > .genrePicker) {
+  max-width: min(718px, 95vw);
+  max-height: 94dvh;
+}
+dialog:has(> section > .genrePicker) > section {
+  height: min(790px, 92dvh);
+  display: flex;
+  flex-direction: column;
+}
+.genrePicker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.genreSearch {
+  position: relative;
+}
+.genreSearch svg {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  color: var(--muted);
+}
+.genreSearch input[type="search"] {
+  padding-left: 40px;
+}
+.genreNav {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.genreNav button {
+  padding: 3px 0;
+  gap: 6px;
+  font-weight: 550;
+}
+.genreNav span {
+  color: var(--green);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--mint);
+}
+.genreList {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 5px;
+}
+.genreGroup {
+  padding: 18px 0 4px;
+}
+.genreGroup > .row {
+  margin-bottom: 10px;
+  gap: 8px;
+}
+.genreGroup .link {
+  margin-left: auto;
+  font-size: 13px;
+}
+.genreChoices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+.genreChoices button {
+  background: #f5f7f6;
+  min-height: 37px;
+  line-height: 1.4;
+  padding: 7px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.genreChoices button:hover {
+  background: #ebf4f1;
+}
+.genreChoices button[aria-pressed="true"] {
+  color: var(--green);
+  font-weight: 600;
+  border-color: #7cbaac;
+  background: var(--mint);
+}
+.genreChoices button.customTag {
+  border: 1px dashed #80b5a9;
+  background: white;
+  color: var(--green);
+}
+.genreChoices svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.genreSelection {
+  border-top: 1px solid var(--border);
+  padding: 13px 0 3px;
+  max-height: 12dvh;
+  overflow: auto;
+}
+.genreSelection button:first-child[title="主分类"] {
+  background: var(--green);
+  color: white;
+}
+.genrePicker footer {
+  margin-top: 14px;
+}
+@media (max-width: 650px) {
+  dialog:has(> section > .genrePicker) > section {
+    padding: 16px;
+  }
+  .genreChoices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .genreChoices button {
+    font-size: 13px;
+  }
+  .genreNav {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .genreNav button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .genreField .outline {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 410px) {
+  .genreChoices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
