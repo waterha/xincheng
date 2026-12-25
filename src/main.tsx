@@ -50,7 +50,9 @@ import {
   uid,
 } from "./model";
 import { examples } from "./examples";
-import { Dialog, BookInfo, Cover, Preferences } from "./ui";
+import { Dialog, BookInfo, Cover } from "./ui";
+import { Preferences } from "./Preferences";
+import { AskAI, Assist, Assistant, type Request } from "./Assistant";
 import { Studio } from "./Studio";
 import "./style.css";
 const nav = [
@@ -78,6 +80,7 @@ function App({ lib }: { lib: Library }) {
     [edit, setEdit] = useState<Book | null>(),
     [menu, setMenu] = useState<Book>(),
     [prefs, setPrefs] = useState(false),
+    [request, setRequest] = useState<Request>(),
     [note, setNote] = useState<Note>(),
     [msg, notify] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -175,6 +178,7 @@ function App({ lib }: { lib: Library }) {
       setActive(undefined);
       setMenu(undefined);
       setPrefs(false);
+      setRequest(undefined);
       setEdit(undefined);
       setNote(undefined);
     }
@@ -212,7 +216,7 @@ function App({ lib }: { lib: Library }) {
     }
   };
   return (
-    <>
+    <AskAI.Provider value={(r) => setRequest({ ...r, book: r.book ?? active })}>
       {active ? (
         <Studio
           book={active}
@@ -482,8 +486,10 @@ function App({ lib }: { lib: Library }) {
                                     b.title +
                                     "》及其全部内容？此操作无法撤销。",
                                 )
-                              )
+                              ) {
                                 lib.books = lib.books.filter((x) => x !== b);
+                                if (lib.ai) delete lib.ai.books[b.id];
+                              }
                               save();
                             }}
                           >
@@ -541,8 +547,19 @@ function App({ lib }: { lib: Library }) {
             }}
           >
             <label>
-              标题
+              <span className="row between">
+                标题
+                <Assist
+                  task="name"
+                  short={100}
+                  field="笔记标题"
+                  extra={note.body}
+                  value={note.title}
+                  change={(title) => setNote({ ...note, title })}
+                />
+              </span>
               <input
+                aria-label="标题"
                 required
                 autoFocus
                 value={note.title}
@@ -550,8 +567,18 @@ function App({ lib }: { lib: Library }) {
               />
             </label>
             <label>
-              内容
+              <span className="row between">
+                内容
+                <Assist
+                  task="note"
+                  field="笔记内容"
+                  extra={note.title}
+                  value={note.body}
+                  change={(body) => setNote({ ...note, body })}
+                />
+              </span>
               <textarea
+                aria-label="内容"
                 rows={9}
                 value={note.body}
                 onChange={(e) => setNote({ ...note, body: e.target.value })}
@@ -601,8 +628,22 @@ function App({ lib }: { lib: Library }) {
           }}
         />
       )}
+      {request && (
+        <Assistant
+          lib={lib}
+          req={request}
+          settings={() => setPrefs(true)}
+          close={() => setRequest(undefined)}
+        />
+      )}
       {prefs && (
-        <Preferences lib={lib} close={() => setPrefs(false)} save={save} />
+        <Preferences
+          lib={lib}
+          book={active ?? edit ?? undefined}
+          initial={request ? 1 : 0}
+          close={() => setPrefs(false)}
+          save={save}
+        />
       )}
       {msg && <div className="toast">{msg}</div>}
       {issue && (
@@ -613,7 +654,7 @@ function App({ lib }: { lib: Library }) {
           {active && <button onClick={() => backup(active)}>导出备份</button>}
         </div>
       )}
-    </>
+    </AskAI.Provider>
   );
 }
 function Brand() {

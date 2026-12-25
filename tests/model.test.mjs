@@ -128,7 +128,7 @@ test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续",
   b.volumes[1].summary = "回家";
   assert.equal(workflow(b).limit, 2);
 });
-test("全书卷篇规划完成才解锁正文，每篇都写完才能进入完结，无需逐章提要", () => {
+test("所有卷篇都有完整的章节大纲才解锁正文，每章都写完才能进入完结", () => {
   const b = configured();
   const first = volume("启程", "出发"),
     last = volume("归途", "回家");
@@ -138,11 +138,17 @@ test("全书卷篇规划完成才解锁正文，每篇都写完才能进入完�
   last.arcs.push(arc("重逢", "　"));
   assert.equal(workflow(b).limit, 2);
   last.arcs[0].summary = "团聚";
-  assert.equal(workflow(b).limit, 3);
-  first.arcs[0].chapters.push(chapter("离家", "我走了。"));
-  assert.equal(workflow(b).limit, 3);
-  const c = chapter("回家", "  ");
+  assert.equal(workflow(b).limit, 2);
+  const start = chapter("离家", "我走了。");
+  start.summary = "告别家人";
+  first.arcs[0].chapters.push(start);
+  assert.equal(workflow(b).limit, 2);
+  const c = chapter("", "  ");
   last.arcs[0].chapters.push(c);
+  assert.equal(workflow(b).limit, 2);
+  c.summary = "从车站回家";
+  assert.equal(workflow(b).limit, 2);
+  c.title = "回家";
   assert.equal(workflow(b).limit, 3);
   c.body = "我回来了。";
   assert.equal(workflow(b).limit, 4);
@@ -165,5 +171,7 @@ test("旧备份保留原稿，已完结标识和上次打开的位置无法绕�
   assert.equal(saved.outline, b.outline);
   assert.equal(manuscript(saved), manuscript(b));
   saved.volumes[0].arcs[0].summary = "家人团聚";
+  assert.equal(resumeStep(saved), 2);
+  saved.volumes[0].arcs[0].chapters[0].summary = "回家与父母团聚";
   assert.equal(resumeStep(saved), 4);
 });

@@ -10,7 +10,6 @@ import {
   Plus,
   Settings,
   Download,
-  Sparkles,
   Maximize2,
   Minimize2,
   BookOpen,
@@ -32,8 +31,8 @@ import {
   workflow,
   planned,
   described,
+  arcPlanned,
   genres,
-  chapter,
   volume,
   item,
   current,
@@ -48,7 +47,16 @@ import {
   manuscript,
 } from "./model";
 import { Planning } from "./Planning";
-import { Assistant, type Request } from "./Assistant";
+import type { Task } from "./writing";
+const fieldTasks: Record<string, Task> = {
+  世界观: "world",
+  角色小传: "character",
+  本卷走向: "volume",
+  本篇走向: "arc",
+  章节大纲: "blueprint",
+  收尾笔记: "ending",
+};
+import { Assist } from "./Assistant";
 import { Cover, Dialog } from "./ui";
 type Props = {
   book: Book;
@@ -59,7 +67,7 @@ type Props = {
   settings: () => void;
   edit: () => void;
 };
-const titles = ["作品设定", "全书大纲", "分篇规划", "正文创作", "收尾与通读"];
+const titles = ["作品设定", "全书大纲", "章节规划", "正文创作", "收尾与通读"];
 export function Studio({
   book: b,
   lib,
@@ -70,7 +78,6 @@ export function Studio({
   edit,
 }: Props) {
   const [focus, setFocus] = useState(false),
-    [request, setRequest] = useState<Request>(),
     [reading, setReading] = useState(b.done && b.step === 4),
     [versions, showVersions] = useState(false),
     [preview, selectVersion] = useState(0);
@@ -98,12 +105,15 @@ export function Studio({
     if (i > limit) return;
     if (i === 2 && s < 2) {
       const first = b.volumes.find((x) => !planned(x)) ?? b.volumes[0];
+      const entry = first.arcs.find((y) => !arcPlanned(y)) ?? first.arcs[0];
       choose(
         first,
-        first.arcs.find((y) => !described(y)),
+        entry,
+        entry?.chapters.find((z) => !described(z)),
       );
     }
-    if (i === 3 && s < 3 && !all.length) choose(b.volumes[0]);
+    if (i === 3 && s < 3 && all.every((x) => !x.body.trim()))
+      choose(b.volumes[0]);
     b.step = i;
     setFocus(false);
     setReading(false);
@@ -132,13 +142,6 @@ export function Studio({
     choose(v, a, c);
     go(3);
   }
-  function addChapter(v: Volume, a: Arc) {
-    if (limit < 3) return;
-    const next = chapter();
-    a.chapters.push(next);
-    write(v, a, next);
-    update();
-  }
   function jump(next: Chapter) {
     for (const x of b.volumes)
       for (const y of x.arcs)
@@ -159,11 +162,19 @@ export function Studio({
       <div className="field">
         <div className="row between">
           <b>{name}</b>
-          {assist(
-            key === "summary" && obj.title ? obj.title + " · " + name : name,
-            obj[key],
-            change,
-          )}
+          <Assist
+            field={
+              key === "summary" && obj.title ? obj.title + " · " + name : name
+            }
+            task={fieldTasks[name] ?? "setting"}
+            book={
+              name === "本卷走向" && "id" in obj
+                ? { ...b, volume: String(obj.id) }
+                : undefined
+            }
+            value={obj[key]}
+            change={change}
+          />
         </div>
         <textarea
           aria-label={name}
@@ -173,17 +184,6 @@ export function Studio({
           placeholder={hint}
         />
       </div>
-    );
-  }
-  function assist(field: string, value: string, change: (s: string) => void) {
-    return (
-      <button
-        className="ai"
-        onClick={() => setRequest({ field, value, change })}
-      >
-        <Sparkles />
-        AI 辅助
-      </button>
     );
   }
   function editList<T extends Item>(
@@ -228,6 +228,18 @@ export function Studio({
                   update();
                 }}
                 placeholder={role ? "角色姓名" : unit + "名"}
+              />
+              <Assist
+                field={role ? "角色姓名" : "卷名"}
+                task="name"
+                short={80}
+                book={role ? undefined : { ...b, volume: x.id }}
+                extra={x.summary}
+                value={x.title}
+                change={(value) => {
+                  x.title = value;
+                  update();
+                }}
               />
               {actions(items, x, i)}
             </div>
@@ -388,8 +400,21 @@ export function Studio({
                   </button>
                 </div>
                 <label>
-                  类型
+                  <span className="row between">
+                    类型
+                    <Assist
+                      task="name"
+                      short={16}
+                      field="类型"
+                      value={b.genre}
+                      change={(value) => {
+                        b.genre = value;
+                        update();
+                      }}
+                    />
+                  </span>
                   <input
+                    aria-label="类型"
                     list="types"
                     maxLength={16}
                     value={b.genre}
@@ -454,13 +479,15 @@ export function Studio({
             update={update}
             controls={actions}
             summary={(entry) =>
-              text(
-                entry,
-                "summary",
-                "本篇走向",
-                "这一篇如何展开？记录情节节点、人物选择和悬念…",
-                7,
-              )
+              "chapters" in entry
+                ? text(entry, "summary", "本篇走向", "本篇如何推进故事？", 3)
+                : text(
+                    entry,
+                    "summary",
+                    "章节大纲",
+                    "本章出场人物、目标、冲突与转折、结尾悬念…",
+                    6,
+                  )
             }
           />
         )}
@@ -492,108 +519,99 @@ export function Studio({
                             {label(indices.get(z)!, "章", z.title)}
                           </button>
                         ))}
-                        <button
-                          className="link add"
-                          onClick={() => addChapter(x, y)}
-                        >
-                          <Plus />
-                          新建章节
-                        </button>
                       </div>
                     ))}
                   </div>
                 ))}
               </section>
-              {a ? (
-                c ? (
-                  <section key={c.id} className="panel paper">
-                    <small>
-                      {label(vi, "卷", v.title)}　/　{label(ai, "篇", a.title)}
-                    </small>
-                    <div className="row chaptertitle">
-                      <b>{label(idx, "章", "")}</b>
-                      <input
-                        className="grow"
-                        aria-label="章节标题"
-                        placeholder="章节标题"
-                        value={c.title}
-                        onChange={(e) => {
-                          c.title = e.target.value;
-                          update();
-                        }}
-                      />
-                      {actions(a.chapters, c, a.chapters.indexOf(c))}
-                    </div>
-                    <div className="row between">
-                      <small>本章 {fmt(chars(c.body))} 字</small>
-                      <div className="row">
-                        <button
-                          className="ai"
-                          onClick={() => {
-                            showVersions(true);
-                            selectVersion(0);
-                          }}
-                        >
-                          <History />
-                          版本
-                        </button>
-                        {assist("章节正文", c.body, (value) => {
-                          snapshot(c);
-                          body(value);
-                        })}
-                      </div>
-                    </div>
-                    <textarea
-                      className="body"
-                      aria-label="章节正文"
-                      style={{ fontSize: lib.size }}
-                      placeholder="写下这一章的第一句话…"
-                      value={c.body}
-                      onChange={(e) => body(e.target.value)}
-                    />
-                    <div className="row between">
-                      <button
-                        disabled={!idx}
-                        onClick={() => jump(all[idx - 1])}
-                      >
-                        <ArrowLeft />
-                        上一章
-                      </button>
-                      {all[idx + 1] ? (
-                        <button onClick={() => jump(all[idx + 1])}>
-                          下一章
-                          <ArrowRight />
-                        </button>
-                      ) : (
-                        <button
-                          className="link"
-                          onClick={() => addChapter(v, a)}
-                        >
-                          <Plus />
-                          新建章节
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                ) : (
-                  <div className="empty panel">
-                    {label(ai, "篇", a.title)}
+              <section key={c.id} className="panel paper">
+                <small>
+                  {label(vi, "卷", v.title)}　/　{label(ai, "篇", a.title)}
+                </small>
+                <div className="row between chaptertitle">
+                  <b>{label(idx, "章", c.title)}</b>
+                  <button className="link" onClick={() => go(2)}>
+                    修改大纲
+                  </button>
+                </div>
+                <div className="row between">
+                  <small>本章 {fmt(chars(c.body))} 字</small>
+                  <div className="row">
                     <button
-                      className="primary"
-                      onClick={() => addChapter(v, a)}
+                      className="ai"
+                      onClick={() => {
+                        showVersions(true);
+                        selectVersion(0);
+                      }}
                     >
-                      <Plus />
-                      新建章节
+                      <History />
+                      版本
                     </button>
+                    <Assist
+                      field="章节正文"
+                      task="draft"
+                      value={c.body}
+                      change={(value) => {
+                        snapshot(c);
+                        body(value);
+                      }}
+                    />
                   </div>
-                )
-              ) : (
-                empty("这一卷还没有篇目", 2)
-              )}
+                </div>
+                <textarea
+                  className="body"
+                  aria-label="章节正文"
+                  style={{ fontSize: lib.size }}
+                  placeholder="写下这一章的第一句话…"
+                  value={c.body}
+                  onChange={(e) => body(e.target.value)}
+                />
+                <div className="row between">
+                  <button disabled={!idx} onClick={() => jump(all[idx - 1])}>
+                    <ArrowLeft />
+                    上一章
+                  </button>
+                  {all[idx + 1] ? (
+                    <button onClick={() => jump(all[idx + 1])}>
+                      下一章
+                      <ArrowRight />
+                    </button>
+                  ) : (
+                    <button className="link" onClick={() => go(2)}>
+                      返回规划
+                    </button>
+                  )}
+                </div>
+              </section>
               <section className="panel ref">
                 <h3>写作参考</h3>
-                {reference("本篇走向", a?.summary, true)}
-                {c && text(c, "summary", "本章提要", "本章要推进的情节…")}
+                {reference("章节大纲", c.summary, true)}
+                {reference("本篇走向", a.summary)}
+                <div className="field">
+                  <div className="row between">
+                    <b>章节纪要</b>
+                    <Assist
+                      task="memo"
+                      field="章节纪要"
+                      value={c.memo ?? ""}
+                      change={(value) => {
+                        c.memo = value;
+                        update();
+                      }}
+                    />
+                  </div>
+                  <textarea
+                    aria-label="章节纪要"
+                    rows={3}
+                    value={c.memo ?? ""}
+                    onChange={(e) => {
+                      c.memo = e.target.value;
+                      update();
+                    }}
+                    placeholder="写完后记录人物变化与伏笔…"
+                  />
+                </div>
+                {reference("前章纪要", all[idx - 1]?.memo)}
                 {reference("本卷走向", v.summary)}
                 {reference("全局写作要求", b.rules)}
                 {reference("世界观", b.world)}
@@ -781,15 +799,6 @@ export function Studio({
             </>
           )}
         </Dialog>
-      )}
-      {request && (
-        <Assistant
-          b={b}
-          lib={lib}
-          req={request}
-          close={() => setRequest(undefined)}
-          settings={settings}
-        />
       )}
     </div>
   );

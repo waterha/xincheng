@@ -22,6 +22,7 @@ export const genres = [
 export type Item = { id: string; title: string; summary: string };
 export type Chapter = Item & {
   body: string;
+  memo?: string;
   checked: boolean;
   versions: { date: number; body: string }[];
 };
@@ -52,6 +53,7 @@ export type Book = {
 };
 export type Note = { id: string; title: string; body: string };
 export type Library = {
+  ai?: import("./writing").AIConfig;
   books: Book[];
   notes: Note[];
   goal: number;
@@ -154,7 +156,10 @@ export function current(b: Book) {
 export const described = (item: Item) =>
   !!item.title.trim() && !!item.summary.trim();
 export const planned = (v: Volume) =>
-  v.arcs.length > 0 && v.arcs.every(described);
+  v.arcs.length > 0 && v.arcs.every(arcPlanned);
+export function arcPlanned(a: Arc) {
+  return described(a) && a.chapters.length > 0 && a.chapters.every(described);
+}
 
 // Derive access from the current manuscript so deletions, reordering and restored
 // backups cannot leave stale completion flags behind.
@@ -180,7 +185,9 @@ export function workflow(b: Book) {
     return {
       limit: 2,
       hint:
-        "还有 " + remaining + " 卷待规划。每卷至少一篇，请填好篇名和本篇走向",
+        "还有 " +
+        remaining +
+        " 卷待规划。每卷至少一篇，每篇至少一章。请补全篇名、走向、章节标题与章节大纲",
     };
   for (const [i, v] of b.volumes.entries()) {
     for (const [j, a] of v.arcs.entries()) {
@@ -261,6 +268,7 @@ export function restore(text: string) {
       if (y.id === src.arc) b.arc = a.id;
       a.chapters = y.chapters.map((z) => {
         const c = read(chapter(), z);
+        if (typeof z.memo === "string") c.memo = z.memo;
         c.versions = (z.versions ?? [])
           .slice(0, 10)
           .map((entry) => read({ body: "", date: 0 }, entry));

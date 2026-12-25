@@ -67,6 +67,15 @@ export function examples(): Library {
     arc("灯下旧账", "阿照在灯架上发现旧账，沈砚查明运粮船失踪的缘由。"),
     arc("万家灯明", "上元之夜，沈砚在众人面前还原父亲最后一次押船的经过。"),
   ];
+  p.chapters[0].summary =
+    "更鼓三响，沈砚在永安渠遇到逆流而上的旧船，认出十年前父亲登上的船。";
+  p.chapters[1].summary = "沈砚登船查验，发现父亲的旧物和一枚不合年代的铜钱。";
+  p.chapters[2].summary = "沈砚到东市找灯匠。阿照一眼认出灯的来历，随即关门。";
+  for (const entry of [v.arcs[1], ...festival.arcs]) {
+    const c = chapter(entry.title);
+    c.summary = entry.summary;
+    entry.chapters.push(c);
+  }
   a.volumes = [v, festival];
   a.step = 3;
   a.chapter = p.chapters[2].id;
@@ -88,6 +97,7 @@ export function examples(): Library {
 　　声纹比对完成。屏幕上跳出了她自己的名字。`,
     ),
   ];
+  t.chapters[0].summary = t.summary;
   s.arcs = [t];
   b.volumes = [s];
   b.step = 2;
@@ -113,6 +123,7 @@ export function examples(): Library {
 　　她拧开汽水递给我。落日沉进海里，橘子味的气泡噼里啪啦地炸开。我们肩并肩坐下，像昨天刚放学那样。`,
     ),
   ];
+  e.chapters[0].summary = e.summary;
   e.chapters[0].checked = true;
   d.arcs = [e];
   c.volumes = [d];

@@ -1,41 +1,9 @@
-import { useRef, useEffect, useState, type ReactNode } from "react";
-import { X, Check } from "lucide-react";
-import { genres, type Book, type Library } from "./model";
-export function Dialog({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const node = ref.current!;
-    node.showModal();
-    return () => node.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <section>
-        <header>
-          <h2>{title}</h2>
-          <button aria-label="关闭" className="icon" onClick={close}>
-            <X />
-          </button>
-        </header>
-        {children}
-      </section>
-    </dialog>
-  );
-}
+import { useState } from "react";
+import { Check } from "lucide-react";
+import { Dialog } from "./Dialog";
+export { Dialog } from "./Dialog";
+import { genres, type Book } from "./model";
+import { Assist } from "./Assistant";
 export function Cover({ title, cover }: { title: string; cover: number }) {
   return (
     <div className={"cover c" + cover} aria-hidden>
@@ -70,8 +38,20 @@ export function BookInfo({
         }}
       >
         <label>
-          书名
+          <span className="row between">
+            书名
+            <Assist
+              field="书名"
+              task="name"
+              short={50}
+              value={title}
+              book={initial}
+              extra={"类型：" + genre}
+              change={setTitle}
+            />
+          </span>
           <input
+            aria-label="书名"
             autoFocus
             required
             maxLength={50}
@@ -81,8 +61,20 @@ export function BookInfo({
           />
         </label>
         <label>
-          作品类型
+          <span className="row between">
+            作品类型
+            <Assist
+              field="作品类型"
+              task="name"
+              short={16}
+              value={genre}
+              book={initial}
+              extra={"书名：" + title}
+              change={setGenre}
+            />
+          </span>
           <input
+            aria-label="作品类型"
             list="genres"
             maxLength={16}
             placeholder="选择或输入类型"
@@ -117,92 +109,6 @@ export function BookInfo({
           <button className="primary" disabled={!title.trim()}>
             {initial ? "保存更改" : "创建并进入设定"}
           </button>
-        </footer>
-      </form>
-    </Dialog>
-  );
-}
-export const aiKey = { value: "" };
-export function Preferences({
-  lib,
-  close,
-  save,
-}: {
-  lib: Library;
-  close: () => void;
-  save: () => void;
-}) {
-  return (
-    <Dialog title="偏好设置" close={close}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          lib.goal = Number(data.get("goal"));
-          lib.size = Number(data.get("size"));
-          lib.endpoint = String(data.get("endpoint")).trim();
-          lib.model = String(data.get("model")).trim();
-          aiKey.value = String(data.get("key")).trim();
-          save();
-          close();
-        }}
-      >
-        <div className="two">
-          <label>
-            每日目标（字）
-            <input
-              name="goal"
-              type="number"
-              min="1"
-              max="999999"
-              required
-              defaultValue={lib.goal}
-            />
-          </label>
-          <label>
-            正文字号
-            <select name="size" defaultValue={lib.size}>
-              {[16, 18, 20, 22, 24].map((s) => (
-                <option key={s} value={s}>
-                  {s} px
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <h3>AI 写作助手 · 可选</h3>
-        <p className="muted">
-          仅在点击生成时向下方地址发送书籍设定、故事走向和相关正文片段。请使用可信且允许浏览器访问的兼容接口。密钥仅保留至页面刷新。
-        </p>
-        <label>
-          Chat Completions 完整地址
-          <input
-            name="endpoint"
-            type="url"
-            defaultValue={lib.endpoint}
-            placeholder="https://…/v1/chat/completions"
-          />
-        </label>
-        <div className="two">
-          <label>
-            模型名称
-            <input name="model" defaultValue={lib.model} />
-          </label>
-          <label>
-            API 密钥
-            <input
-              name="key"
-              type="password"
-              autoComplete="off"
-              defaultValue={aiKey.value}
-            />
-          </label>
-        </div>
-        <p className="muted">
-          数据仅保存在当前浏览器。请定期从书籍菜单导出 JSON 备份。
-        </p>
-        <footer>
-          <button className="primary">保存设置</button>
         </footer>
       </form>
     </Dialog>
