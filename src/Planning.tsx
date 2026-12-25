@@ -159,7 +159,11 @@ export function Planning({
       <div className="planEditor">
         <section className="panel">
           <header className="wrap">
-            <h2>{volumeLabel(book, v)}</h2>
+            <h2>
+              {c
+                ? label(numbers.get(c)!, "章", c.title || "未命名")
+                : "章节规划"}
+            </h2>
             <div className="row wrap">
               {assignedVolumes(book).length > 1 && (
                 <button className="outline" onClick={() => sync(true)}>
@@ -177,20 +181,6 @@ export function Planning({
               </button>
             </div>
           </header>
-          <div className="direction">
-            <b>{v.unassigned ? "先规划，后分卷" : "本卷走向"}</b>
-            <div className="pre">
-              {v.unassigned
-                ? "可先填写或生成章节大纲，之后到大纲页按章节范围划分卷。"
-                : v.summary || "尚未填写，可先规划章节，之后补充本卷走向。"}
-            </div>
-            {v.legacyNotes && (
-              <details>
-                <summary>旧版规划笔记</summary>
-                <div className="pre">{v.legacyNotes}</div>
-              </details>
-            )}
-          </div>
           {c ? (
             <div key={c.id} className="outlineEditor">
               <div className="row">

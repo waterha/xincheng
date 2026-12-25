@@ -307,6 +307,12 @@ export function Studio({
               {actions(items, x, i, commit)}
             </div>
             {text(x, "summary", "本卷走向", "本卷的主要事件、转折与收束…", 14)}
+            {x.legacyNotes && (
+              <details>
+                <summary>旧版规划笔记</summary>
+                <div className="pre">{x.legacyNotes}</div>
+              </details>
+            )}
           </div>
         ))}
       </>
