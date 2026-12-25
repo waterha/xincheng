@@ -8,5 +8,3 @@ test-results
 src-tauri/target/
 src-tauri/gen/
 release/
-native/target/
-native/generated/

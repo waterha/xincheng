@@ -6,7 +6,15 @@ import {
   loadManuscript,
   saveLibrary,
   beforeClose,
+  markChanged,
+  pickFolder,
+  createFolder,
+  readBookFolder,
+  folderOf,
+  showFolder,
+  unavailable,
 } from "./storage";
+import { folderName } from "./folderBook";
 import { needsText, releaseText } from "./manuscripts";
 import {
   LibraryBig,
@@ -17,6 +25,8 @@ import {
   Target,
   Plus,
   Upload,
+  FolderOpen,
+  FolderInput,
   ArrowRight,
   BookOpen,
   Search,
@@ -86,6 +96,9 @@ function App({ lib }: { lib: Library }) {
     [list, setList] = useState(false),
     [order, setOrder] = useState("modified");
   const [modelSetup, setModelSetup] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [preview, setPreview] = useState<{ book: Book; path: string }>();
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState<Book>(),
     [edit, setEdit] = useState<Book | null>(),
@@ -145,7 +158,8 @@ function App({ lib }: { lib: Library }) {
         redraw();
       });
   }
-  function save() {
+  function save(changed: Book | undefined = active) {
+    markChanged(changed);
     dirty = true;
     redraw();
     clearTimeout(timer);
@@ -193,6 +207,8 @@ function App({ lib }: { lib: Library }) {
   }, [page, active]);
   useEffect(() => {
     function back() {
+      setImporting(false);
+      setPreview(undefined);
       setActive(undefined);
       setMenu(undefined);
       setPrefs(false);
@@ -226,7 +242,7 @@ function App({ lib }: { lib: Library }) {
     history.pushState({}, "", location.href);
     setActive(b);
     b.modified = Date.now();
-    save();
+    save(b);
   }
   function go(n: number) {
     setPage(n);
@@ -244,15 +260,87 @@ function App({ lib }: { lib: Library }) {
     if (desktop && !active && !edit && !loading && !dirty && !pending && !issue)
       lib.books.forEach(releaseText);
   }, [active, edit, loading, status]);
+  async function moveLocalBook(b: Book) {
+    setLoading(true);
+    try {
+      const parent = await pickFolder(true);
+      if (!parent) return;
+      await createFolder(b, parent, folderName(b.title) || "未命名书稿");
+      save();
+      notify("书籍已保存到 " + folderOf(b));
+    } catch (e) {
+      notify("保存到文件夹失败，" + String(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+  function closeImport() {
+    if (loading) return;
+    setImporting(false);
+    setImportError("");
+    setPreview(undefined);
+  }
+  function addImported(b: Book) {
+    lib.books.unshift(b);
+    go(0);
+    save();
+    closeImport();
+    notify("已导入《" + b.title + "》");
+  }
+  async function chooseBook() {
+    if (loading) return;
+    setLoading(true);
+    setImportError("");
+    try {
+      const path = await pickFolder(false);
+      if (!path) return;
+      const b = await readBookFolder(path);
+      const existing = lib.books.find(
+        (x) =>
+          x.id === b.id || folderOf(x)?.toLowerCase() === path.toLowerCase(),
+      );
+      if (existing) {
+        if (existing.trash) {
+          existing.trash = false;
+          save();
+        }
+        go(0);
+        closeImport();
+        notify("《" + existing.title + "》已在书架中");
+        return;
+      }
+      if (folderOf(b)) addImported(b);
+      else setPreview({ book: b, path });
+    } catch (e) {
+      setImportError(
+        e instanceof TypeError
+          ? "书籍资料格式错误，请检查文件夹。"
+          : String(e) || "无法读取书籍",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function confirmText() {
+    if (!preview || loading) return;
+    setLoading(true);
+    try {
+      await createFolder(preview.book, preview.path, null);
+      addImported(preview.book);
+    } catch (e) {
+      setImportError("无法在该文件夹创建书籍。" + String(e));
+    } finally {
+      setLoading(false);
+    }
+  }
   const importBackup = async (file: File) => {
     try {
       const b = restore(await file.text());
-      lib.books.unshift(b);
-      go(0);
-      save();
-      notify("已导入《" + b.title + "》");
+      addImported(b);
     } catch {
-      notify("导入失败，请选择星程导出的 JSON 书籍备份");
+      (desktop ? setImportError : notify)(
+        "恢复失败，请选择星程导出的单本书 JSON 备份",
+      );
     }
   };
   return (
@@ -351,10 +439,12 @@ function App({ lib }: { lib: Library }) {
                     />
                     <button
                       className="outline"
-                      onClick={() => input.current?.click()}
+                      onClick={() =>
+                        desktop ? setImporting(true) : input.current?.click()
+                      }
                     >
-                      <Upload />
-                      导入备份
+                      {desktop ? <FolderInput /> : <Upload />}
+                      {desktop ? "导入书籍" : "恢复 JSON 备份"}
                     </button>
                     <button className="primary" onClick={() => setEdit(null)}>
                       <Plus />
@@ -510,6 +600,25 @@ function App({ lib }: { lib: Library }) {
                               编辑书籍
                             </button>
                           )}
+                          {desktop && !folderOf(b) && !b.trash && (
+                            <button onClick={() => withText(b, moveLocalBook)}>
+                              <FolderInput />
+                              保存到独立文件夹
+                            </button>
+                          )}
+                          {folderOf(b) && (
+                            <button
+                              title={folderOf(b)}
+                              onClick={() =>
+                                showFolder(folderOf(b)!).catch((e) =>
+                                  notify(String(e)),
+                                )
+                              }
+                            >
+                              <FolderOpen />
+                              打开书籍文件夹
+                            </button>
+                          )}
                           <button onClick={() => withText(b, backup)}>
                             <Download />
                             导出备份
@@ -532,9 +641,13 @@ function App({ lib }: { lib: Library }) {
                                 notify("已移至回收站");
                               } else if (
                                 confirm(
-                                  "永久删除《" +
-                                    b.title +
-                                    "》及其全部内容？此操作无法撤销。",
+                                  folderOf(b)
+                                    ? "从书架移除《" +
+                                        b.title +
+                                        "》？磁盘上的文件夹和书稿会保留。"
+                                    : "永久删除《" +
+                                        b.title +
+                                        "》及其全部内容？此操作无法撤销。",
                                 )
                               ) {
                                 lib.books = lib.books.filter((x) => x !== b);
@@ -544,7 +657,11 @@ function App({ lib }: { lib: Library }) {
                             }}
                           >
                             <Trash2 />
-                            {b.trash ? "永久删除" : "移至回收站"}
+                            {b.trash
+                              ? folderOf(b)
+                                ? "从书架移除"
+                                : "永久删除"
+                              : "移至回收站"}
                           </button>
                         </div>
                       </>
@@ -562,6 +679,29 @@ function App({ lib }: { lib: Library }) {
                   </div>
                 )}
               </div>
+            )}
+            {page === 0 && unavailable.length > 0 && (
+              <section className="missing-books">
+                <strong>有书籍文件夹暂时无法访问</strong>
+                <p>
+                  请检查磁盘连接。如果书籍已移动，点击「导入书籍」重新选择文件夹。
+                </p>
+                {unavailable.map((link, i) => (
+                  <div key={link.path} className="row between">
+                    <span>
+                      {link.title} · {link.path}
+                    </span>
+                    <button
+                      onClick={() => {
+                        unavailable.splice(i, 1);
+                        save();
+                      }}
+                    >
+                      移除记录
+                    </button>
+                  </div>
+                ))}
+              </section>
             )}
             {page === 1 && (
               <div className="books">
@@ -657,20 +797,103 @@ function App({ lib }: { lib: Library }) {
           </form>
         </Dialog>
       )}
+      {importing && (
+        <Dialog
+          title={preview ? "确认导入书稿" : "导入书籍"}
+          close={closeImport}
+        >
+          {!preview ? (
+            <div className="import-options">
+              <button disabled={loading} onClick={chooseBook}>
+                <FolderOpen />
+                <span>
+                  <b>选择书籍文件夹</b>
+                  <small>
+                    打开星程书籍，或将 TXT、Markdown
+                    文件夹作为一本书。每个子文件夹为一卷，每个文件为一章。
+                  </small>
+                </span>
+                <ArrowRight />
+              </button>
+              <button disabled={loading} onClick={() => input.current?.click()}>
+                <Upload />
+                <span>
+                  <b>恢复 JSON 备份</b>
+                  <small>
+                    选择星程导出的单本书备份，在本机书库恢复一个副本。
+                  </small>
+                </span>
+                <ArrowRight />
+              </button>
+            </div>
+          ) : (
+            <>
+              <h3>{preview.book.title}</h3>
+              <small>{preview.path}</small>
+              <p>
+                {preview.book.volumes.length} 卷 ·{" "}
+                {chapters(preview.book).length} 章 · {fmt(words(preview.book))}{" "}
+                字
+              </p>
+              <div className="source-list">
+                {preview.book.volumes.map((v) => (
+                  <details key={v.id}>
+                    <summary>
+                      {v.title} · {v.chapters.length} 章
+                    </summary>
+                    {v.chapters.map((c) => (
+                      <div key={c.id}>{c.title}</div>
+                    ))}
+                  </details>
+                ))}
+              </div>
+              <p className="muted">
+                后续修改会保存在此文件夹的 .xincheng
+                目录中。原文件保持不变，之后不会自动同步。
+              </p>
+              <footer>
+                <button
+                  disabled={loading}
+                  onClick={() => {
+                    setPreview(undefined);
+                    setImportError("");
+                  }}
+                >
+                  返回
+                </button>
+                <button
+                  disabled={loading}
+                  className="primary"
+                  onClick={confirmText}
+                >
+                  导入到书架
+                </button>
+              </footer>
+            </>
+          )}
+          {loading && <p role="status">正在读取书稿…</p>}
+          {importError && (
+            <p className="danger" role="alert">
+              {importError}
+            </p>
+          )}
+        </Dialog>
+      )}
       {edit !== undefined && (
         <BookInfo
           initial={edit ?? undefined}
           close={() => setEdit(undefined)}
-          submit={(data) => {
+          submit={async (data, path, name) => {
             if (edit) {
               Object.assign(edit, data, { modified: Date.now() });
               const { limit } = workflow(edit);
               edit.step = Math.min(edit.step, limit);
               if (limit < 4) edit.done = false;
-              save();
+              save(edit);
             } else {
               const b = book(data.title, data.genre, 3);
               b.tags = data.tags;
+              if (desktop) await createFolder(b, path, name);
               lib.books.unshift(b);
               go(0);
               open(b);

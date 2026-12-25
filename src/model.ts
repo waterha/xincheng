@@ -17,6 +17,7 @@ export type Chapter = Item & {
 };
 export type Volume = Item & { chapters: Chapter[]; legacyNotes?: string };
 export type Book = {
+  importedText?: boolean;
   id: string;
   title: string;
   genre: string;
@@ -172,6 +173,17 @@ export function firstNumber(book: Book, v: Volume) {
 // Derive access from the current manuscript so deletions, reordering and restored
 // backups cannot leave stale completion flags behind.
 export function workflow(b: Book) {
+  // Existing manuscripts can be edited without inventing missing story notes.
+  // The five-stage gate still applies to books created in the app.
+  if (
+    b.importedText &&
+    chapters(b).length &&
+    b.volumes.every((v) => v.chapters.length)
+  )
+    return completion(b);
+  return planning(b);
+}
+function planning(b: Book) {
   const missing = [
     (!b.genre.trim() || b.genre.trim() === "未分类") && "类型",
     !b.rules.trim() && "全局写作要求",
@@ -197,6 +209,9 @@ export function workflow(b: Book) {
         remaining +
         " 卷待规划。每卷至少一章，请补全章节名和章节大纲。",
     };
+  return completion(b);
+}
+function completion(b: Book) {
   const incomplete = chapters(b).findIndex(
     (c) => !(c.savedChars ?? c.body.trim()),
   );
@@ -257,6 +272,7 @@ export function restore(text: string) {
     !Number.isInteger(b.step)
   )
     throw Error();
+  if (src.importedText === true) b.importedText = true;
   if (src.tags !== undefined) b.tags = readTags(src.tags);
   if (typeof src.outline === "string") b.outline = src.outline;
   b.tasks = checks.map((_, i) => src.tasks[i] === true);

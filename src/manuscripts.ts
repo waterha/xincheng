@@ -62,11 +62,18 @@ export function releaseText(b: Book) {
   }
 }
 
-export function prepareSave(next: { lib: Library; revision: string }) {
+export function prepareSave<T extends Pick<Library, "books">>(
+  next: {
+    lib: T;
+    revision: string;
+  },
+  full = false,
+) {
   const changed = new Map<Chapter, Text>();
   function pack(c: Chapter) {
     const { body, versions, savedChars, ...fields } = c;
-    if (savedChars !== undefined || unchanged(c))
+    if (full && savedChars !== undefined) throw Error("请先完整读取书稿");
+    if (!full && (savedChars !== undefined || unchanged(c)))
       return { ...fields, reuse: true };
     // Capture the submitted version list before awaiting the disk write.
     changed.set(c, { body, versions: versions.slice() });

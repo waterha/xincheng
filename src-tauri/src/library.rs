@@ -139,6 +139,14 @@ pub fn manuscript(dir: &Path, revision: &str, id: &str) -> io::Result<Vec<u8>> {
 
 pub fn commit(dir: &Path, previous: &str, data: &str) -> io::Result<bool> {
     fs::create_dir_all(dir)?;
+    write(dir, previous, data, false)
+}
+
+pub fn commit_project(dir: &Path, previous: &str, data: &str) -> io::Result<bool> {
+    write(dir, previous, data, true)
+}
+
+fn write(dir: &Path, previous: &str, data: &str, project: bool) -> io::Result<bool> {
     let guard = File::options()
         .create(true)
         .truncate(false)
@@ -153,6 +161,15 @@ pub fn commit(dir: &Path, previous: &str, data: &str) -> io::Result<bool> {
 
     // Key by book and chapter, never by position. Moving a chapter must carry
     // its manuscript and snapshots with it. Missing references fail closed.
+    let mut next = parse(data.as_bytes())?;
+    if project
+        && (next.lib.books.len() != 1
+            || saved.as_ref().is_some_and(|s| {
+                s.lib.books.len() != 1 || s.lib.books[0].id != next.lib.books[0].id
+            }))
+    {
+        return Err(invalid());
+    }
     let mut index = HashMap::new();
     if let Some(stored) = &mut saved {
         for book in &mut stored.lib.books {
@@ -171,7 +188,6 @@ pub fn commit(dir: &Path, previous: &str, data: &str) -> io::Result<bool> {
             }
         }
     }
-    let mut next = parse(data.as_bytes())?;
     let empty_versions: &RawValue = serde_json::from_str("[]")?;
     for book in &mut next.lib.books {
         let mut entries = index.remove(&book.id).unwrap_or_default();
@@ -191,14 +207,28 @@ pub fn commit(dir: &Path, previous: &str, data: &str) -> io::Result<bool> {
             }
         }
     }
-    let temp = dir.join("library.tmp");
-    let mut file = BufWriter::new(File::create(&temp)?);
-    serde_json::to_writer(&mut file, &next)?;
-    file.flush()?;
-    file.get_ref().sync_all()?;
-    drop(file);
-    fs::rename(temp, dir.join("library.json"))?;
-    Ok(true)
+    let temp = dir.join(format!(
+        "library-{}-{}.tmp",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let file = File::create_new(&temp)?;
+    let result = (|| {
+        let mut file = BufWriter::new(file);
+        serde_json::to_writer(&mut file, &next)?;
+        file.flush()?;
+        file.get_ref().sync_all()?;
+        drop(file);
+        fs::rename(&temp, dir.join("library.json"))?;
+        Ok(true)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
 }
 
 #[cfg(test)]

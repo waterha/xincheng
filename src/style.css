@@ -1757,3 +1757,83 @@ dialog.wideDialog {
     margin-left: 18px;
   }
 }
+.book-location {
+  margin-top: 22px;
+}
+.book-location .outline {
+  width: 100%;
+  margin: 9px 0 7px;
+  text-align: left;
+  padding: 12px;
+}
+.book-location span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.book-location strong {
+  color: var(--green);
+  font-weight: 500;
+}
+.book-location small,
+dialog small,
+.missing-books span {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.import-options,
+.missing-books {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.import-options button,
+.missing-books,
+.source-list {
+  padding: 16px;
+  background: white;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  gap: 14px;
+}
+.import-options button:first-child {
+  background: #f2faf7;
+  border-color: #baded2;
+}
+.import-options button:hover {
+  border-color: var(--green);
+}
+.import-options svg,
+.missing-books button {
+  color: var(--green);
+  flex: none;
+}
+.import-options button > svg:first-child {
+  width: 24px;
+  height: 24px;
+}
+.import-options span {
+  flex: 1;
+}
+.import-options small {
+  display: block;
+  margin-top: 5px;
+}
+.source-list {
+  max-height: 32vh;
+  overflow: auto;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+.source-list details div {
+  color: var(--muted);
+  padding-left: 18px;
+}
+.source-list summary {
+  cursor: pointer;
+}
+.missing-books p {
+  margin: 0;
+}

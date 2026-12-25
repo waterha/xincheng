@@ -234,7 +234,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                   <>
                     <b>Windows 桌面版</b>
                     <br />
-                    书库保存在
+                    新书保存在你选择的文件夹里。书架记录、旧书和全局设置保存在
                     %LOCALAPPDATA%\com.waterha.xincheng\library.json。关闭应用后会清空模型密钥。
                   </>
                 ) : (
