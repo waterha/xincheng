@@ -1,6 +1,6 @@
 import { useState, useEffect, useReducer, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { get, update } from "idb-keyval";
+import { desktop, loadLibrary, saveLibrary, beforeClose } from "./storage";
 import {
   LibraryBig,
   Trash2,
@@ -64,8 +64,7 @@ const nav = [
   ["写作统计", ChartNoAxesColumn],
   ["回收站", Trash2],
 ] as const;
-const key = "xincheng-v1";
-type Stored = { lib: Library; revision: string };
+let saving = Promise.resolve();
 let revision = "",
   dirty = false,
   issue = "",
@@ -118,23 +117,21 @@ function App({ lib }: { lib: Library }) {
     dirty = false;
     pending++;
     const next = uid();
-    update<Stored>(key, (previous) => {
-      if ((previous?.revision ?? "") !== revision) {
-        issue = "conflict";
-        throw Error("Stale tab");
-      }
-      return { lib, revision: next };
-    })
-      .then(
-        () => {
+    saving = saving
+      .then(async () => {
+        if (issue === "conflict") return;
+        try {
+          await saveLibrary(revision, { lib, revision: next });
           revision = next;
           issue = "";
-        },
-        () => {
-          if (!issue) issue = "error";
+        } catch (e) {
+          issue =
+            e instanceof Error && e.message === "conflict"
+              ? "conflict"
+              : "error";
           dirty = true;
-        },
-      )
+        }
+      })
       .finally(() => {
         pending--;
         redraw();
@@ -157,6 +154,13 @@ function App({ lib }: { lib: Library }) {
     const hide = () => {
       if (document.hidden) flush();
     };
+    const unsubscribe = beforeClose(async () => {
+      do {
+        flush();
+        await saving;
+      } while (!issue && (dirty || pending));
+      return !issue && !dirty;
+    });
     window.addEventListener("beforeunload", exit);
     document.addEventListener("visibilitychange", hide);
     if (!revision) {
@@ -164,6 +168,7 @@ function App({ lib }: { lib: Library }) {
       flush();
     }
     return () => {
+      unsubscribe?.();
       window.removeEventListener("beforeunload", exit);
       document.removeEventListener("visibilitychange", hide);
     };
@@ -661,7 +666,7 @@ function App({ lib }: { lib: Library }) {
       {issue && (
         <div className="toast">
           {issue === "conflict"
-            ? "其他标签页已修改书库，请先备份当前书稿再刷新。"
+            ? "其他窗口已修改书库，请先备份当前书稿再重新打开。"
             : "本地保存失败，请检查存储空间并导出备份。"}
           {active && <button onClick={() => backup(active)}>导出备份</button>}
         </div>
@@ -729,7 +734,7 @@ function Stats({ lib, books }: { lib: Library; books: Book[] }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-Promise.all([get<Stored>(key), loadPagekin()])
+Promise.all([loadLibrary(), loadPagekin()])
   .then(([stored]) => {
     revision = stored?.revision ?? "";
     const lib = stored?.lib ?? examples();
@@ -745,5 +750,11 @@ Promise.all([get<Stored>(key), loadPagekin()])
     root.render(<App lib={lib} />);
   })
   .catch(() =>
-    root.render(<p>无法读取本地书库，请允许浏览器使用 IndexedDB 后刷新。</p>),
+    root.render(
+      <p>
+        {desktop
+          ? "无法读取本地书库，请检查 %LOCALAPPDATA%\\com.waterha.xincheng\\library.json 文件及文件夹权限，原文件未被覆盖。"
+          : "无法读取本地书库，请允许浏览器使用 IndexedDB 后刷新。"}
+      </p>,
+    ),
   );

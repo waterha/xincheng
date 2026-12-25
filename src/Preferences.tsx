@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Models, profileLabel } from "./Models";
 import { validateProfile } from "./api";
+import { desktop } from "./storage";
 import { Dialog } from "./ui";
 import { type Book, type Library, uid } from "./model";
 import {
@@ -221,15 +222,25 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
               <div className="direction">
                 <h3>AI 写作助手</h3>
                 <p>
-                  先在「API 设置」中配置默认模型，再按需选择各阶段的写作规则、提示词和模型。
+                  先在「API
+                  设置」中配置默认模型，再按需选择各阶段的写作规则、提示词和模型。
                 </p>
                 <button className="link" onClick={() => setTab(1)}>
                   配置 API →
                 </button>
               </div>
               <p className="muted">
-                数据保存在当前浏览器。请定期从书籍菜单导出 JSON
-                备份。模型密钥仅保留至页面刷新。
+                {desktop ? (
+                  <>
+                    <b>Windows 桌面版</b>
+                    <br />
+                    书库保存在
+                    %LOCALAPPDATA%\com.waterha.xincheng\library.json。关闭应用后会清空模型密钥。
+                  </>
+                ) : (
+                  "数据保存在当前浏览器，模型密钥仅保留至页面刷新。"
+                )}{" "}
+                请定期从书籍菜单导出 JSON 备份。
               </p>
             </>
           )}

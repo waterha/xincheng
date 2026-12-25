@@ -358,7 +358,7 @@ async function request(
     });
   } catch (e) {
     if (signal.aborted) throw signal.reason;
-    throw Error("无法连接，请检查网络、服务地址和浏览器跨域权限（CORS）。");
+    throw Error("无法连接，请检查网络、服务地址和跨域权限（CORS）。");
   }
   const text = await res.text();
   if (!res.ok) throw failure(res.status, text);

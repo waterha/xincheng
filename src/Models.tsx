@@ -349,7 +349,7 @@ function ModelForm({
       <div>
         <div className="row between wrap">
           <label htmlFor="api-key">API Key</label>
-          <small>仅本页有效，刷新或修改地址后清空</small>
+          <small>仅本次使用，重启、刷新或修改地址后清空</small>
         </div>
         <div className="apiKey">
           <input
