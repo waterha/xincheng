@@ -1,4 +1,5 @@
-import { book, item, volume, chapter, checks, type Library } from "./model.ts";
+import { character } from "./characters.ts";
+import { book, volume, chapter, checks, type Library } from "./model.ts";
 export function examples(): Library {
   const a = book("雾隐长安", "悬疑", 0);
   a.rules =
@@ -8,11 +9,12 @@ export function examples(): Library {
   a.background =
     "上元节前七日，长安连降大雾。一艘失踪十年的漕船突然出现在永安渠上，船上只留下一盏还亮着的灯。";
   a.cast = [
-    item(
+    character(
       "沈砚",
       "长安县的年轻仵作。十年前父亲随漕船失踪，他至今保留着父亲留下的半张水道图。",
+      "主角",
     ),
-    item("阿照", "东市灯匠，能凭气味识别灯油的来处。"),
+    character("阿照", "东市灯匠，能凭气味识别灯油的来处。", "配角"),
   ];
   const v = volume(
     "长安夜雨",
@@ -76,7 +78,9 @@ export function examples(): Library {
   b.rules = "用第三人称写作，注意深空观测的科学细节。";
   b.background = "返航前夕，观测员收到了来自未来的呼救。";
   b.world = "人类最后的深空站环绕一颗海洋行星运行。海水可以储存声波。";
-  b.cast = [item("林遥", "深空站最后一位值班员，计划在明天返航。")];
+  b.cast = [
+    character("林遥", "深空站最后一位值班员，计划在明天返航。", "主角"),
+  ];
   const s = volume("潮汐", "在撤离前确认信号的来源。");
   s.chapters = [
     chapter(
@@ -96,7 +100,9 @@ export function examples(): Library {
   c.rules = "第一人称，用简短对话和生活细节描写重逢。";
   c.world = "沿海小城，旧校舍外有一条直通海边的坡道。";
   c.background = "一封迟到多年的信，让两个朋友在故乡重逢。";
-  c.cast = [item("我", "回到故乡的毕业生，与旧友有一个十年之约。")];
+  c.cast = [
+    character("我", "回到故乡的毕业生，与旧友有一个十年之约。", "主角"),
+  ];
   const d = volume("海风", "回到离开多年的小城。");
   d.chapters = [
     chapter(

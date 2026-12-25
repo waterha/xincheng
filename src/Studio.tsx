@@ -1,3 +1,5 @@
+import { Characters } from "./CharacterPanel";
+import { describeCharacter } from "./characters";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -21,7 +23,6 @@ import {
 import {
   type Book,
   type Library,
-  type Item,
   type Volume,
   type Chapter,
   snapshot,
@@ -31,7 +32,6 @@ import {
   planned,
   described,
   volume,
-  item,
   current,
   words,
   chapters,
@@ -49,7 +49,6 @@ import type { Task } from "./writing";
 const fieldTasks: Record<string, Task> = {
   作品简介: "blurb",
   世界观: "world",
-  角色小传: "character",
   本卷走向: "volume",
   章节大纲: "blueprint",
   收尾笔记: "ending",
@@ -191,23 +190,16 @@ export function Studio({
       </div>
     );
   }
-  function editList<T extends Item>(
-    items: T[],
-    unit: "卷" | "角色",
-    create: () => T,
-    hint: string,
-  ) {
-    const role = unit === "角色";
+  function editVolumes() {
+    const items = b.volumes;
     return (
       <>
         <div className="row between">
-          <h3>
-            {role ? "角色档案" : "分卷大纲"} · {items.length}
-          </h3>
+          <h3>分卷大纲 · {items.length}</h3>
           <button
             className="outline"
             onClick={() => {
-              const x = create();
+              const x = volume();
               items.push(x);
               update();
               requestAnimationFrame(() =>
@@ -216,29 +208,29 @@ export function Studio({
             }}
           >
             <Plus />
-            {role ? "添加角色" : "新建分卷"}
+            新建分卷
           </button>
         </div>
         {items.map((x, i) => (
           <div className="block" key={x.id}>
             <div className="row">
-              <b>{role ? "姓名" : label(i, unit, "")}</b>
+              <b>{label(i, "卷", "")}</b>
               <input
                 className="grow"
                 id={x.id}
-                aria-label={role ? "角色姓名" : unit + "名"}
+                aria-label="卷名"
                 value={x.title}
                 onChange={(e) => {
                   x.title = e.target.value;
                   update();
                 }}
-                placeholder={role ? "角色姓名" : unit + "名"}
+                placeholder="卷名"
               />
               <Assist
-                field={role ? "角色姓名" : "卷名"}
+                field="卷名"
                 task="name"
                 short={80}
-                book={role ? undefined : { ...b, volume: x.id }}
+                book={{ ...b, volume: x.id }}
                 extra={x.summary}
                 value={x.title}
                 change={(value) => {
@@ -248,13 +240,13 @@ export function Studio({
               />
               {actions(items, x, i)}
             </div>
-            {text(x, "summary", role ? "角色小传" : "本卷走向", hint)}
+            {text(x, "summary", "本卷走向", "本卷的主要事件、转折与收束…")}
           </div>
         ))}
       </>
     );
   }
-  function actions<T extends Item>(items: T[], x: T, i: number) {
+  function actions<T extends { title: string }>(items: T[], x: T, i: number) {
     const move = (j: number) => {
       const { v, c } = current(b);
       if (v) choose(v, c);
@@ -444,26 +436,10 @@ export function Studio({
                 4,
               )}
             </div>
-            <div className="panel">
-              {editList(
-                b.cast,
-                "角色",
-                () => item(),
-                "身份、性格、动机、人物关系和成长轨迹…",
-              )}
-            </div>
+            <Characters book={b} update={update} actions={actions} />
           </>
         )}
-        {s === 1 && (
-          <div className="panel">
-            {editList(
-              b.volumes,
-              "卷",
-              () => volume(),
-              "本卷的主要事件、转折与收束…",
-            )}
-          </div>
-        )}
+        {s === 1 && <div className="panel">{editVolumes()}</div>}
         {s === 2 && (
           <Planning
             book={b}
@@ -597,7 +573,7 @@ export function Studio({
                 {reference("故事背景", b.background)}
                 {reference(
                   "角色档案",
-                  b.cast.map((x) => x.title + "：" + x.summary).join("\n\n"),
+                  b.cast.map(describeCharacter).join("\n\n"),
                 )}
                 {reference("前章末尾", all[idx - 1]?.body.slice(-800))}
                 {reference(

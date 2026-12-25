@@ -1,14 +1,8 @@
+import { character } from "../src/characters.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { options, tagList } from "../src/genres.ts";
-import {
-  book,
-  restore,
-  chapter,
-  volume,
-  item,
-  workflow,
-} from "../src/model.ts";
+import { book, restore, chapter, volume, workflow } from "../src/model.ts";
 import { config, compose, taskIds, stages } from "../src/writing.ts";
 import { outlineRequest } from "../src/outlines.ts";
 
@@ -22,7 +16,7 @@ function fixture() {
   b.rules = "每章从一句对话开始";
   b.world = "投递会改变记忆";
   b.background = "邮局曾经失火";
-  b.cast = [item("闻风", "害怕黑暗")];
+  b.cast = [character("闻风", "害怕黑暗")];
   const a = volume("前夜", "寻找旧信"),
     v = volume("黎明", "追查失火原因");
   const prev = chapter("初见", "邮筒空了。"),
@@ -84,7 +78,7 @@ test("各写作任务都包含书籍类型、设定、分卷章纲、阶段 Skil
       b.world,
       b.background,
       b.cast[0].title,
-      b.cast[0].summary,
+      b.cast[0].background,
       b.volumes[0].summary,
       v.summary,
       c.summary,
@@ -104,7 +98,7 @@ test("各写作任务都包含书籍类型、设定、分卷章纲、阶段 Skil
   );
   assert.ok(
     result.messages[1].content.startsWith(
-      "悬疑脑洞 / 规则怪谈、第一人称 / 神探 / 破案、时间邮局 / 每章从一句对话开始 / 投递会改变记忆 / 邮局曾经失火 / 闻风：害怕黑暗 / 追查失火原因 / 调查火柴盒",
+      "悬疑脑洞 / 规则怪谈、第一人称 / 神探 / 破案、时间邮局 / 每章从一句对话开始 / 投递会改变记忆 / 邮局曾经失火 / 姓名：闻风\n背景：害怕黑暗 / 追查失火原因 / 调查火柴盒",
     ),
   );
   assert.match(result.messages[1].content, /抵达旧址.*丢失邮票.*邮筒空了/s);

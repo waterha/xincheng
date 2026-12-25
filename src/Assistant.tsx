@@ -1,3 +1,10 @@
+import {
+  characterFields,
+  fieldNames,
+  parseCharacter,
+  parseIdentity,
+  type ProfileData,
+} from "./characters";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { Sparkles, Settings } from "lucide-react";
 import { type Library, type Book } from "./model";
@@ -13,7 +20,14 @@ import {
 } from "./writing";
 import { Dialog } from "./Dialog";
 
-export type Request = Target & { change: (s: string) => void };
+export type Request = Target &
+  (
+    | { change: (s: string) => void }
+    | {
+        applyProfile: (data: ProfileData, onlyEmpty: boolean) => void;
+        hasBlanks: boolean;
+      }
+  );
 export const AskAI = createContext<(request: Request) => void>(() => {});
 export function Assist({
   task,
@@ -60,6 +74,7 @@ export function Assistant({
   settings: () => void;
 }) {
   const [prompt, setPrompt] = useState(""),
+    [preview, setPreview] = useState<ProfileData>(),
     [out, setOut] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -74,6 +89,7 @@ export function Assistant({
   const review = task === "review";
   async function generate() {
     setBusy(true);
+    setPreview(undefined);
     setError("");
     const ctrl = (controller.current = new AbortController());
     const timeout = setTimeout(() => ctrl.abort(), 120000);
@@ -85,7 +101,8 @@ export function Assistant({
         ctrl.signal,
       );
       if (ctrl.signal.aborted) return;
-      setOut(response);
+      if ("applyProfile" in req) setPreview(parseCharacter(response));
+      else setOut(response);
     } catch (e) {
       setError(
         ctrl.signal.aborted
@@ -99,8 +116,30 @@ export function Assistant({
       setBusy(false);
     }
   }
+  function acceptProfile(onlyEmpty: boolean) {
+    if ("applyProfile" in req) {
+      if (
+        !preview ||
+        (!onlyEmpty &&
+          req.value &&
+          !confirm("用建议稿替换当前角色的全部资料？"))
+      )
+        return;
+      req.applyProfile(preview, onlyEmpty);
+      close();
+    }
+  }
   function accept(append = false) {
+    if (!("change" in req)) return;
     const result = out.trim();
+    if (req.character?.key === "role") {
+      try {
+        parseIdentity(result);
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      }
+    }
     if (req.short && (result.length > req.short || /[\r\n]/.test(result))) {
       setError("请将建议编辑为一行，最多 " + req.short + " 个字符。");
       return;
@@ -184,6 +223,16 @@ export function Assistant({
             {error}
           </p>
         )}
+        {preview && (
+          <dl className="personPreview">
+            {characterFields.map((key) => (
+              <div key={key}>
+                <dt>{fieldNames[key]}</dt>
+                <dd>{preview[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {out && (
           <label>
             {review ? "审稿意见" : "建议稿"}
@@ -207,8 +256,25 @@ export function Assistant({
             <>
               <button className="outline" onClick={generate}>
                 <Sparkles />
-                {out ? "重新生成" : "生成建议"}
+                {out || preview
+                  ? "重新生成"
+                  : "applyProfile" in req
+                    ? "生成角色"
+                    : "生成建议"}
               </button>
+              {preview && "applyProfile" in req && req.hasBlanks && (
+                <button className="outline" onClick={() => acceptProfile(true)}>
+                  只补空白项
+                </button>
+              )}
+              {preview && (
+                <button
+                  className="primary"
+                  onClick={() => acceptProfile(false)}
+                >
+                  采用完整档案
+                </button>
+              )}
               {out.trim() &&
                 (review ? (
                   <button

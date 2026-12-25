@@ -1,4 +1,10 @@
 import {
+  characterInfo,
+  describeCharacter,
+  characterFormat,
+  type CharacterTarget,
+} from "./characters.ts";
+import {
   chapters,
   current,
   label,
@@ -40,9 +46,9 @@ export const tasks = {
     "建立{{title}}的世界规则、代价和矛盾，保持内部一致。",
   ],
   character: [
-    "角色小传",
+    "角色档案",
     "plan",
-    "围绕{{field}}写出人物的动机、弱点、关系与可能的改变。",
+    "围绕{{field}}塑造人物，结合故事中的处境和人物关系，用具体细节区分不同角色。",
   ],
   volume: [
     "分卷大纲",
@@ -164,7 +170,7 @@ export const variables = {
   rules: "全局写作要求",
   world: "世界观",
   background: "故事背景",
-  cast: "角色小传",
+  cast: "角色档案",
   volumeOutline: "本卷走向",
   field: "目标字段",
   volume: "卷名",
@@ -215,6 +221,7 @@ export type Target = {
   book?: Book;
   short?: number;
   extra?: string;
+  character?: CharacterTarget;
   range?: { start: number; end: number; length: number };
 };
 export function compose(cfg: AIConfig, target: Target, instruction: string) {
@@ -243,7 +250,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     rules: b?.rules ?? "",
     world: b?.world ?? "",
     background: b?.background ?? "",
-    cast: b?.cast.map((x) => x.title + "：" + x.summary).join("\n") ?? "",
+    cast: b?.cast.map(describeCharacter).join("\n\n") ?? "",
     volumeOutline: v?.summary ?? "",
     field,
     volume: v?.title || "",
@@ -270,7 +277,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     全局写作要求: b?.rules,
     世界观: b?.world,
     故事背景: b?.background,
-    角色: b?.cast.map((x) => ({ 姓名: x.title, 小传: x.summary })),
+    角色: b?.cast.map(characterInfo),
     分卷大纲: b?.volumes.map((x, i) => [label(i, "卷", x.title), x.summary]),
     当前卷: b && v ? label(b.volumes.indexOf(v), "卷", v.title) : undefined,
     本卷走向: v?.summary,
@@ -308,7 +315,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     b?.rules.trim() && "全局写作要求",
     b?.world.trim() && "世界观",
     b?.background.trim() && "故事背景",
-    b?.cast.some((x) => x.title || x.summary) && "角色档案",
+    context.角色?.some((x) => Object.keys(x).length) && "角色档案",
     b?.volumes.some((x) => x.summary) && "分卷大纲",
     (task === "ending" ? all : v?.chapters)?.some((x) => x.summary) &&
       "章节大纲",
@@ -323,11 +330,14 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
         (b.genre || tagCount > 0) &&
           "结合主分类和主题确定题材、基调与核心矛盾，参考角色标签塑造动机和关系，参考情节标签设计冲突与伏笔。不要堆砌标签或擅自增加与设定冲突的人物。" +
             genreGuide(b),
-        "保持世界观、故事背景与角色小传一致，检查时间线、人物动机、能力和认知边界。缺失的资料不视为已确定的事实。",
+        "保持世界观、故事背景与角色档案一致，检查时间线、人物动机、能力和认知边界。缺失的资料不视为已确定的事实。",
         v &&
           "以分卷大纲把握全书方向，按当前卷的走向组织章节，衔接前章大纲和纪要。后续章纲仅供核对铺垫与进度。",
         writing &&
           "以当前章的章节大纲为准，承接前章末尾，不提前写出后续章节的事件或泄露伏笔。",
+        (writing || task === "batch" || task === "blueprint") &&
+          b.cast.some((x) => x.notes.includes("必现】")) &&
+          "角色备注里的【第N章必现】是剧情约束。对应章节要明确呈现指定内容，审稿时核对，其他章节不得提前透露。",
         task === "memo" &&
           "纪要只记录本章正文中已经发生的事实，不把大纲计划当作已发生的事件。",
         skill &&
@@ -337,22 +347,24 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
         .filter(Boolean)
         .join("\n")
     : "";
-  const format = short
-    ? "仅返回一个不含换行、引号和说明的结果，最多" + short + "个字符。"
-    : task === "batch"
-      ? '只输出按章号升序排列的 JSON 数组，每项为 {"number":章号整数,"title":"不含编号的章节名","summary":"章节大纲"}。' +
-        (range
-          ? "依据当前卷的走向，仅生成第 " +
-            range.start +
-            " 章至第 " +
-            range.end +
-            " 章（含首尾），严格返回 " +
-            (range.end - range.start + 1) +
-            " 项，每章大纲约 " +
-            range.length +
-            " 字，字数不含章名，不写正文。"
-          : "")
-      : "只输出可以直接使用的中文文本，不要额外解释。";
+  const format = target.character
+    ? characterFormat(target.character)
+    : short
+      ? "仅返回一个不含换行、引号和说明的结果，最多" + short + "个字符。"
+      : task === "batch"
+        ? '只输出按章号升序排列的 JSON 数组，每项为 {"number":章号整数,"title":"不含编号的章节名","summary":"章节大纲"}。' +
+          (range
+            ? "依据当前卷的走向，仅生成第 " +
+              range.start +
+              " 章至第 " +
+              range.end +
+              " 章（含首尾），严格返回 " +
+              (range.end - range.start + 1) +
+              " 项，每章大纲约 " +
+              range.length +
+              " 字，字数不含章名，不写正文。"
+            : "")
+        : "只输出可以直接使用的中文文本，不要额外解释。";
   const messages = [
     {
       role: "system",

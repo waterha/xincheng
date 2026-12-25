@@ -1,3 +1,4 @@
+import { character } from "../src/characters.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -116,7 +117,7 @@ function configured() {
   b.rules = "第三人称";
   b.world = "木星轨道";
   b.background = "飞船失去联络";
-  b.cast = [item("季云", "负责深空通信")];
+  b.cast = [character("季云", "负责深空通信")];
   return b;
 }
 test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续", () => {
@@ -126,7 +127,7 @@ test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续",
   }
   assert.equal(workflow({ ...b, genre: "未分类" }).limit, 0);
   assert.equal(workflow({ ...b, cast: [] }).limit, 0);
-  assert.equal(workflow({ ...b, cast: [item("季云")] }).limit, 0);
+  assert.equal(workflow({ ...b, cast: [character("季云")] }).limit, 0);
   assert.equal(workflow(b).limit, 1);
   b.volumes.push(volume("启程", "出发"), volume("归途"));
   assert.equal(workflow(b).limit, 1);

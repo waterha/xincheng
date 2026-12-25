@@ -1,3 +1,9 @@
+import {
+  character,
+  characterReady,
+  migrateCharacter,
+  type Character,
+} from "./characters.ts";
 export const steps = ["设定", "大纲", "规划", "正文", "完结"];
 export const checks = [
   "主线冲突已有结局",
@@ -29,7 +35,7 @@ export type Book = {
   rules: string;
   world: string;
   background: string;
-  cast: Item[];
+  cast: Character[];
   // Preserve legacy synopsis text in exported copies of existing books.
   outline?: string;
   volumes: Volume[];
@@ -76,6 +82,7 @@ export const volume = (title = "", summary = ""): Volume => ({
 // Collapse pre-v2 groups without changing chapter IDs, order, or manuscript text.
 export function migrateBook(b: Book) {
   b.blurb ??= "";
+  b.cast = b.cast.map(migrateCharacter);
   for (const v of b.volumes) {
     if (Array.isArray(v.chapters)) continue;
     const old = v as Volume & { arcs: (Item & { chapters: Chapter[] })[] };
@@ -189,7 +196,8 @@ function planning(b: Book) {
     !b.rules.trim() && "全局写作要求",
     !b.world.trim() && "世界观",
     !b.background.trim() && "故事背景",
-    (!b.cast.length || !b.cast.every(described)) && "角色姓名与小传",
+    (!b.cast.length || !b.cast.every(characterReady)) &&
+      "角色姓名及至少一项详细资料",
   ].filter(Boolean);
   if (missing.length) return { limit: 0, hint: "请补充" + missing.join("、") };
   if (!b.volumes.length)
@@ -276,7 +284,7 @@ export function restore(text: string) {
   if (src.tags !== undefined) b.tags = readTags(src.tags);
   if (typeof src.outline === "string") b.outline = src.outline;
   b.tasks = checks.map((_, i) => src.tasks[i] === true);
-  b.cast = src.cast.map((x) => read(item(), x));
+  b.cast = src.cast.map((x) => read(character(), x));
   b.volumes = src.volumes.map((x) => {
     const v = read(volume(), x);
     if (x.id === src.volume) b.volume = v.id;
