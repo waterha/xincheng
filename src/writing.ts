@@ -239,6 +239,7 @@ export type Target = {
   extra?: string;
   character?: CharacterTarget;
   count?: number;
+  volumeLength?: number;
   volumeRange?: { start: number; end: number; length: number };
   range?: { start: number; end: number; length: number };
 };
@@ -274,7 +275,12 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     volume: v?.title || "",
     start: String(range?.start ?? ""),
     end: String(range?.end ?? ""),
-    length: String(range?.length ?? ""),
+    length: String(
+      (task === "volume" ? target.volumeLength : undefined) ??
+        range?.length ??
+        target.volumeRange?.length ??
+        "",
+    ),
     count: String(target.count ?? ""),
     volumeStart: String(target.volumeRange?.start ?? ""),
     volumeEnd: String(target.volumeRange?.end ?? ""),
@@ -409,6 +415,9 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
           : "",
         directions,
         format,
+        task === "volume" && target.volumeLength !== undefined
+          ? `本次只生成当前卷的完整剧情大纲，目标约 ${target.volumeLength} 字，字数不含卷名。按此篇幅展开具体剧情，不输出篇幅说明或写作建议。`
+          : "",
       ]
         .filter(Boolean)
         .join("\n\n"),

@@ -78,16 +78,25 @@ export function Assistant({
     [out, setOut] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [task, setTask] = useState(req.task);
+    [task, setTask] = useState(req.task),
+    [volumeLength, setVolumeLength] = useState(req.volumeLength ?? 1500);
+  const invalidLength =
+    task === "volume" &&
+    (!Number.isSafeInteger(volumeLength) || volumeLength < 1000);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const { profile, skill, source, messages, references, stage } = compose(
     config(lib),
-    { ...req, task },
+    {
+      ...req,
+      task,
+      volumeLength: task === "volume" ? volumeLength : undefined,
+    },
     prompt,
   );
   const review = task === "review";
   async function generate() {
+    if (busy || invalidLength) return;
     setBusy(true);
     setPreview(undefined);
     setError("");
@@ -188,6 +197,24 @@ export function Assistant({
             {references}
           </div>
         )}
+        {task === "volume" && (
+          <label>
+            卷大纲大约字数
+            <input
+              type="number"
+              min={1000}
+              step={100}
+              value={volumeLength}
+              disabled={busy}
+              onChange={(e) => setVolumeLength(Number(e.target.value))}
+            />
+            {invalidLength && (
+              <small className="danger" role="alert">
+                请填写不少于 1000 的整数字数。
+              </small>
+            )}
+          </label>
+        )}
         <label>
           创作指令
           <textarea
@@ -243,7 +270,11 @@ export function Assistant({
             </button>
           ) : (
             <>
-              <button className="outline" onClick={generate}>
+              <button
+                className="outline"
+                disabled={invalidLength}
+                onClick={generate}
+              >
                 <Sparkles />
                 {out || preview
                   ? "重新生成"

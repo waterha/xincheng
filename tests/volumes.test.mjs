@@ -75,3 +75,15 @@ test("自定义模板下仍限定起止卷号并拒绝模型返回错位卷号",
   assert.equal(parseVolumeBatch(raw, 1, 1000, 2).length, 1);
   assert.throws(() => parseVolumeBatch(raw, 1, 1000, 1));
 });
+
+test("单卷 AI 辅助将目标字数传入模板和系统要求，其他任务不受影响", () => {
+  const b = book("单卷", "悬疑", 0);
+  const cfg = config({ endpoint: "", model: "test" });
+  cfg.global.templates.volume = { role: "写作助手", guidance: "扩写本卷至约{{length}}字" };
+  const target = { book: b, task: "volume", field: "本卷走向", value: "追查失踪案", volumeLength: 2300 };
+  const result = compose(cfg, target, "");
+  assert.match(result.messages[0].content, /目标约 2300 字/);
+  assert.match(result.messages[1].content, /扩写本卷至约2300字/);
+  const other = compose(cfg, { ...target, task: "world" }, "");
+  assert.doesNotMatch(other.messages[0].content, /目标约 2300 字/);
+});
