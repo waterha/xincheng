@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Settings, Sparkles } from "lucide-react";
 import { Dialog } from "./Dialog";
 import type { Book, Library } from "./model";
+import { applyVolumeOutlines, validVolumeRange } from "./volumes";
 import {
   completion,
   compose,
@@ -9,8 +10,6 @@ import {
   parseVolumeBatch,
   sessionKeys,
 } from "./writing";
-
-type Draft = { title: string; summary: string };
 
 export function VolumeGenerator({
   book,
@@ -23,9 +22,10 @@ export function VolumeGenerator({
   lib: Library;
   settings: () => void;
   close: () => void;
-  applied: (drafts: Draft[]) => void;
+  applied: () => void;
 }) {
-  const [count, setCount] = useState(3);
+  const [start, setStart] = useState(book.volumes.length + 1);
+  const [end, setEnd] = useState(book.volumes.length + 3);
   const [length, setLength] = useState(1500);
   const [prompt, setPrompt] = useState("");
   const [error, report] = useState("");
@@ -33,6 +33,8 @@ export function VolumeGenerator({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const cfg = config(lib);
+  const count = end - start + 1;
+  const range = { start, end, length };
   const request = compose(
     cfg,
     {
@@ -41,26 +43,23 @@ export function VolumeGenerator({
       field: "分卷大纲",
       value: "",
       count,
+      volumeRange: range,
       extra:
-        "生成 " +
+        "仅生成第 " +
+        start +
+        " 卷至第 " +
+        end +
+        " 卷（含首尾），共 " +
         count +
         " 卷，每卷分卷大纲约 " +
         length +
-        " 字。已有分卷走向是剧情依据，请在其基础上继续推进并直接写出具体事件、冲突、转折和收束。不要输出建议、分析、提问或聊天内容。已有分卷只作为参考，不要重复已有卷名。",
+        " 字。目标范围内已有的卷名和走向是作者的剧情依据，请在其基础上扩写或按补充要求修改。参考范围外的分卷衔接剧情，只返回指定范围。直接写出具体事件、冲突、转折和收束，不要输出建议、分析、提问或聊天内容。",
     },
     prompt,
   );
-  const valid =
-    Number.isInteger(count) &&
-    count > 0 &&
-    Number.isInteger(length) &&
-    length >= 1000;
+  const valid = validVolumeRange(range);
   function dismiss() {
-    if (
-      busy &&
-      !confirm("生成仍在进行，关闭会停止生成。确定关闭？")
-    )
-      return;
+    if (busy && !confirm("生成仍在进行，关闭会停止生成。确定关闭？")) return;
     controller.current?.abort();
     close();
   }
@@ -77,8 +76,9 @@ export function VolumeGenerator({
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(120000)]),
       );
       if (ctrl.signal.aborted) return;
-      const generated = parseVolumeBatch(raw, count, length);
-      applied(generated);
+      const generated = parseVolumeBatch(raw, count, length, start);
+      applyVolumeOutlines(book, range, generated);
+      applied();
       close();
     } catch (e) {
       report(ctrl.signal.aborted ? "已停止生成。" : (e as Error).message);
@@ -92,15 +92,25 @@ export function VolumeGenerator({
         <div className="rangeFields volumeFields">
           <b>生成参数</b>
           <label>
-            生成卷数
+            起始卷号
             <input
               type="number"
               min={1}
-              max={20}
               step={1}
-              value={count}
+              value={start}
               disabled={busy}
-              onChange={(e) => setCount(Number(e.target.value))}
+              onChange={(e) => setStart(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            结束卷号
+            <input
+              type="number"
+              min={start || 1}
+              step={1}
+              value={end}
+              disabled={busy}
+              onChange={(e) => setEnd(Number(e.target.value))}
             />
           </label>
           <label>
@@ -117,8 +127,17 @@ export function VolumeGenerator({
         </div>
         {!valid && (
           <p className="danger" role="alert">
-            卷数必须为正整数，每卷大纲字数不能低于 1000。
+            起止卷号须为正整数，结束卷号不能小于起始卷号，每卷大纲字数不能低于
+            1000。
           </p>
+        )}
+        {valid && (
+          <small>
+            生成第 {start} 卷至第 {end} 卷，共 {count}{" "}
+            卷。生成成功后直接写入对应位置，已有卷仅更新卷名和走向，章节与正文保留。
+            {start > book.volumes.length + 1 &&
+              "跳过的卷号会保留为空卷，补全后才能进入章节规划。"}
+          </small>
         )}
         <label>
           补充要求（选填）

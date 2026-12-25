@@ -461,12 +461,7 @@ export function Studio({
             lib={lib}
             settings={() => settings(true)}
             close={() => setVolumeGenerating(false)}
-            applied={(drafts) => {
-              drafts.forEach((draft) =>
-                b.volumes.push(volume(draft.title, draft.summary)),
-              );
-              update();
-            }}
+            applied={update}
           />
         )}
         {s === 2 && (

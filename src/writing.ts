@@ -130,10 +130,10 @@ export const emptyScope = (): Scope => ({
 export const sessionKeys = new Map<string, string>();
 export function config(lib: Library): AIConfig {
   const result = lib.ai ?? {
-      global: emptyScope(),
-      books: {},
-      profiles: [{ id: "default", model: lib.model, endpoint: lib.endpoint }],
-    };
+    global: emptyScope(),
+    books: {},
+    profiles: [{ id: "default", model: lib.model, endpoint: lib.endpoint }],
+  };
   for (const profile of result.profiles)
     if (!sessionKeys.has(profile.id) && profile.apiKey)
       sessionKeys.set(profile.id, profile.apiKey);
@@ -191,6 +191,8 @@ export const variables = {
   end: "结束章号",
   length: "大纲字数",
   count: "卷数",
+  volumeStart: "起始卷号",
+  volumeEnd: "结束卷号",
   chapter: "章名",
   outline: "章节大纲",
   value: "当前内容",
@@ -237,6 +239,7 @@ export type Target = {
   extra?: string;
   character?: CharacterTarget;
   count?: number;
+  volumeRange?: { start: number; end: number; length: number };
   range?: { start: number; end: number; length: number };
 };
 export function compose(cfg: AIConfig, target: Target, instruction: string) {
@@ -273,6 +276,8 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     end: String(range?.end ?? ""),
     length: String(range?.length ?? ""),
     count: String(target.count ?? ""),
+    volumeStart: String(target.volumeRange?.start ?? ""),
+    volumeEnd: String(target.volumeRange?.end ?? ""),
     chapter: c?.title || "",
     outline: c?.summary || "",
     value,
@@ -320,6 +325,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
         : undefined,
     补充资料: extra,
     目标字段: field,
+    生成卷范围: task === "volumeBatch" ? target.volumeRange : undefined,
     已有内容:
       task === "blurb" || task === "revise" || task === "review"
         ? undefined
@@ -387,7 +393,10 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
         : task === "characterScan"
           ? '只输出 JSON 字符串数组，例如 ["沈砚","阿照"]。只保留在每一卷的大纲资料中都出现的人物姓名，不要输出地点、组织、物品、称谓或解释。'
           : task === "volumeBatch"
-            ? '只输出按卷号升序排列的 JSON 数组，每项为 {"title":"分卷名","summary":"分卷大纲"}。严格返回指定卷数，每卷大纲不少于指定字数，不写章节。summary 必须是具体剧情成稿，包含人物行动、事件推进、冲突、转折和收束。禁止输出建议、分析、提问、写作指导、聊天内容或 JSON 以外的文字。'
+            ? '只输出按卷号升序排列的 JSON 数组，每项为 {"number":卷号整数,"title":"分卷名","summary":"分卷大纲"}。严格返回指定卷数，每卷大纲不少于指定字数，不写章节。summary 必须是具体剧情成稿，包含人物行动、事件推进、冲突、转折和收束。禁止输出建议、分析、提问、写作指导、聊天内容或 JSON 以外的文字。' +
+              (target.volumeRange
+                ? `仅生成第 ${target.volumeRange.start} 卷至第 ${target.volumeRange.end} 卷（含首尾），严格返回 ${target.volumeRange.end - target.volumeRange.start + 1} 项，每卷不少于 ${target.volumeRange.length} 字。范围内已有内容作为扩写或修改依据，范围外的卷仅供衔接参考，不生成范围外的卷。`
+                : "")
             : "只输出可以直接使用的中文文本，不要额外解释。";
   const messages = [
     {
@@ -481,6 +490,7 @@ export function parseVolumeBatch(
   raw: string,
   count: number,
   minLength: number,
+  start?: number,
 ) {
   let data: unknown;
   try {
@@ -504,6 +514,11 @@ export function parseVolumeBatch(
     throw Error(
       "每卷都需要填写分卷名和不少于 " + minLength + " 字的分卷大纲。",
     );
+  if (
+    start !== undefined &&
+    data.some((x, i) => x.number !== undefined && x.number !== start + i)
+  )
+    throw Error("模型返回的卷号与指定范围不符，请重新生成。");
   return data.map((x) => ({
     title: x.title.trim(),
     summary: x.summary.trim(),
