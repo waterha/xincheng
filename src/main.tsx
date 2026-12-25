@@ -1,0 +1,680 @@
+import { useState, useEffect, useReducer, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { get, update } from "idb-keyval";
+import {
+  LibraryBig,
+  Trash2,
+  Lightbulb,
+  ChartNoAxesColumn,
+  Settings,
+  Target,
+  Plus,
+  Upload,
+  ArrowRight,
+  BookOpen,
+  Search,
+  LayoutGrid,
+  List,
+  Ellipsis,
+  Clock3,
+  PenLine,
+  Download,
+  RotateCcw,
+  FileText,
+  Menu,
+  X,
+  ChevronDown,
+  History,
+  HardDrive,
+  NotebookPen,
+} from "lucide-react";
+import {
+  type Library,
+  type Book,
+  type Note,
+  day,
+  ago,
+  book,
+  chapters,
+  words,
+  fmt,
+  backup,
+  restore,
+  current,
+  label,
+  steps,
+  download,
+  manuscript,
+  uid,
+} from "./model";
+import { examples } from "./examples";
+import { Dialog, BookInfo, Cover, Preferences } from "./ui";
+import { Studio } from "./Studio";
+import "./style.css";
+const nav = [
+  ["我的书架", LibraryBig],
+  ["灵感笔记", Lightbulb],
+  ["写作统计", ChartNoAxesColumn],
+  ["回收站", Trash2],
+] as const;
+const key = "xincheng-v1";
+type Stored = { lib: Library; revision: string };
+let revision = "",
+  dirty = false,
+  issue = "",
+  timer = 0,
+  pending = 0;
+function App({ lib }: { lib: Library }) {
+  const [, redraw] = useReducer((n) => n + 1, 0);
+  const [page, setPage] = useState(0),
+    [mobile, setMobile] = useState(false),
+    [filter, setFilter] = useState(0),
+    [search, setSearch] = useState(""),
+    [list, setList] = useState(false),
+    [order, setOrder] = useState("modified");
+  const [active, setActive] = useState<Book>(),
+    [edit, setEdit] = useState<Book | null>(),
+    [menu, setMenu] = useState<Book>(),
+    [prefs, setPrefs] = useState(false),
+    [note, setNote] = useState<Note>(),
+    [msg, notify] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const books = active
+    ? []
+    : lib.books.filter((b) => !b.trash).sort((a, b) => b.modified - a.modified);
+  const recent = books.find((b) => !b.done) ?? books[0];
+  const selected = active
+    ? []
+    : lib.books
+        .filter((b) =>
+          page === 3
+            ? b.trash
+            : !b.trash &&
+              (!filter || b.done === (filter === 2)) &&
+              (b.title + b.genre)
+                .toLowerCase()
+                .includes(search.trim().toLowerCase()),
+        )
+        .sort((a, b) =>
+          order === "title"
+            ? a.title.localeCompare(b.title, "zh")
+            : order === "words"
+              ? words(b) - words(a)
+              : b.modified - a.modified,
+        );
+  function flush() {
+    clearTimeout(timer);
+    if (!dirty || issue === "conflict") return;
+    dirty = false;
+    pending++;
+    const next = uid();
+    update<Stored>(key, (previous) => {
+      if ((previous?.revision ?? "") !== revision) {
+        issue = "conflict";
+        throw Error("Stale tab");
+      }
+      return { lib, revision: next };
+    })
+      .then(
+        () => {
+          revision = next;
+          issue = "";
+        },
+        () => {
+          if (!issue) issue = "error";
+          dirty = true;
+        },
+      )
+      .finally(() => {
+        pending--;
+        redraw();
+      });
+  }
+  function save() {
+    dirty = true;
+    redraw();
+    clearTimeout(timer);
+    timer = window.setTimeout(flush, 200);
+  }
+  useEffect(() => {
+    const exit = (e: BeforeUnloadEvent) => {
+      flush();
+      if (dirty || pending || issue) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    const hide = () => {
+      if (document.hidden) flush();
+    };
+    window.addEventListener("beforeunload", exit);
+    document.addEventListener("visibilitychange", hide);
+    if (!revision) {
+      dirty = true;
+      flush();
+    }
+    return () => {
+      window.removeEventListener("beforeunload", exit);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
+  useEffect(() => {
+    if (msg) {
+      const id = setTimeout(() => notify(""), 3000);
+      return () => clearTimeout(id);
+    }
+  }, [msg]);
+  useEffect(() => {
+    document.title = (active?.title ?? nav[page][0]) + " · 星程写作";
+    window.scrollTo(0, 0);
+  }, [page, active]);
+  useEffect(() => {
+    function back() {
+      setActive(undefined);
+      setMenu(undefined);
+      setPrefs(false);
+      setEdit(undefined);
+      setNote(undefined);
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  function open(b: Book) {
+    if (b.done) b.step = 4;
+    history.pushState({}, "", location.href);
+    setActive(b);
+    b.modified = Date.now();
+    save();
+  }
+  function go(n: number) {
+    setPage(n);
+    setMobile(false);
+    setFilter(0);
+    setSearch("");
+  }
+  const today = lib.log[day()] || 0;
+  const status = issue
+    ? "保存失败"
+    : dirty || pending
+      ? "保存中…"
+      : "已保存到本地";
+  const importBackup = async (file: File) => {
+    try {
+      const b = restore(await file.text());
+      lib.books.unshift(b);
+      go(0);
+      save();
+      notify("已导入《" + b.title + "》");
+    } catch {
+      notify("导入失败，请选择星程导出的 JSON 书籍备份");
+    }
+  };
+  return (
+    <>
+      {active ? (
+        <Studio
+          book={active}
+          lib={lib}
+          save={save}
+          back={() => history.back()}
+          status={status}
+          settings={() => setPrefs(true)}
+          edit={() => setEdit(active)}
+        />
+      ) : (
+        <>
+          <div className="mobilebar">
+            <button
+              className="icon"
+              aria-label="导航"
+              onClick={() => setMobile(true)}
+            >
+              <Menu />
+            </button>
+            <Brand />
+          </div>
+          {mobile && <div className="scrim" onClick={() => setMobile(false)} />}
+          <aside className={mobile ? "show" : ""}>
+            <Brand />
+            <nav>
+              {nav.map(([name, Icon], i) => (
+                <button
+                  className={page === i ? "active" : ""}
+                  key={name}
+                  onClick={() => go(i)}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              ))}
+            </nav>
+            <div className="spacer" />
+            <button className="goal" onClick={() => setPrefs(true)}>
+              <div className="row">
+                <Target />
+                今日写作
+                <span className="spacer" />
+                <small>{Math.floor((100 * today) / lib.goal)}%</small>
+              </div>
+              <div className="meter">
+                <i
+                  style={{
+                    width: Math.min(100, (100 * today) / lib.goal) + "%",
+                  }}
+                />
+              </div>
+              <div>
+                <b>{fmt(today)}</b> / {fmt(lib.goal)} 字
+              </div>
+            </button>
+            <button
+              className="profile"
+              onClick={() => setPrefs(true)}
+              aria-label="偏好设置"
+            >
+              <span className="avatar" />
+              <span>
+                本地作者
+                <small>
+                  <HardDrive />
+                  {status}
+                </small>
+              </span>
+              <Settings />
+            </button>
+          </aside>
+          <main className="dashboard">
+            <header>
+              <h1>{nav[page][0]}</h1>
+              <div className="row">
+                {page === 0 && (
+                  <>
+                    <input
+                      hidden
+                      type="file"
+                      accept=".json"
+                      ref={input}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) importBackup(f);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      className="outline"
+                      onClick={() => input.current?.click()}
+                    >
+                      <Upload />
+                      导入备份
+                    </button>
+                    <button className="primary" onClick={() => setEdit(null)}>
+                      <Plus />
+                      新建书籍
+                    </button>
+                  </>
+                )}
+                {page === 1 && (
+                  <button
+                    className="primary"
+                    onClick={() => setNote({ id: uid(), title: "", body: "" })}
+                  >
+                    <Plus />
+                    新建笔记
+                  </button>
+                )}
+              </div>
+            </header>
+            {page === 0 && (
+              <>
+                {recent && (
+                  <section className={"hero art" + recent.cover}>
+                    <div className="kicker">
+                      <History />
+                      最近创作
+                    </div>
+                    <h2>{recent.title}</h2>
+                    <div className="breadcrumb">{position(recent)}</div>
+                    <button className="primary" onClick={() => open(recent)}>
+                      {recent.done ? "通读全书" : "继续写作"}
+                      <ArrowRight />
+                    </button>
+                  </section>
+                )}
+                <div className="tools">
+                  <div className="tabs">
+                    {["全部作品", "创作中", "已完结"].map((f, i) => (
+                      <button
+                        className={i === filter ? "selected" : ""}
+                        key={i}
+                        onClick={() => setFilter(i)}
+                      >
+                        {f}
+                        {!i && <small>{books.length}</small>}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="row filters">
+                    <div className="search">
+                      <Search />
+                      <input
+                        aria-label="搜索作品"
+                        placeholder="搜索作品"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                      {search && (
+                        <button className="icon" onClick={() => setSearch("")}>
+                          <X />
+                        </button>
+                      )}
+                    </div>
+                    <div className="sort">
+                      <select
+                        aria-label="排序"
+                        value={order}
+                        onChange={(e) => setOrder(e.target.value)}
+                      >
+                        <option value="modified">最近修改</option>
+                        <option value="words">字数最多</option>
+                        <option value="title">书名排序</option>
+                      </select>
+                      <ChevronDown />
+                    </div>
+                    <div className="toggle">
+                      {[LayoutGrid, List].map((Icon, i) => (
+                        <button
+                          key={i}
+                          aria-label={i ? "列表视图" : "网格视图"}
+                          className={list === !!i ? "active" : ""}
+                          onClick={() => setList(!!i)}
+                        >
+                          <Icon />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+            {(page === 0 || page === 3) && (
+              <div className={"books" + (list ? " list" : "")}>
+                {selected.map((b) => (
+                  <article className="book" key={b.id}>
+                    <button
+                      className="open"
+                      onClick={() => (page === 3 ? setMenu(b) : open(b))}
+                    >
+                      <Cover {...b} />
+                      <div className="info">
+                        <h3>{b.title}</h3>
+                        <div className="tags">
+                          <span>{b.genre || "未分类"}</span>
+                          <span className={b.done ? "finished" : "writing"}>
+                            {b.done ? "已完结" : "创作中"}
+                          </span>
+                        </div>
+                        <div className="count">
+                          {fmt(words(b))} 字 <em>·</em> {chapters(b).length} 章
+                        </div>
+                        <small>
+                          <Clock3 />
+                          {ago(b.modified)}
+                        </small>
+                      </div>
+                    </button>
+                    <button
+                      className="icon more"
+                      aria-label={b.title + "菜单"}
+                      onClick={() => setMenu(b)}
+                    >
+                      <Ellipsis />
+                    </button>
+                    {menu === b && (
+                      <>
+                        <div
+                          className="catch"
+                          onClick={() => setMenu(undefined)}
+                        />
+                        <div
+                          className="popup"
+                          onClick={() => setMenu(undefined)}
+                        >
+                          {b.trash ? (
+                            <button
+                              onClick={() => {
+                                b.trash = false;
+                                save();
+                                notify("已恢复至书架");
+                              }}
+                            >
+                              <RotateCcw />
+                              恢复书籍
+                            </button>
+                          ) : (
+                            <button onClick={() => setEdit(b)}>
+                              <PenLine />
+                              编辑书籍
+                            </button>
+                          )}
+                          <button onClick={() => backup(b)}>
+                            <Download />
+                            导出备份
+                          </button>
+                          <button
+                            onClick={() =>
+                              download(b.title + ".txt", manuscript(b))
+                            }
+                          >
+                            <FileText />
+                            导出正文
+                          </button>
+                          <button
+                            className="danger"
+                            onClick={() => {
+                              if (!b.trash) {
+                                b.trash = true;
+                                notify("已移至回收站");
+                              } else if (
+                                confirm(
+                                  "永久删除《" +
+                                    b.title +
+                                    "》及其全部内容？此操作无法撤销。",
+                                )
+                              )
+                                lib.books = lib.books.filter((x) => x !== b);
+                              save();
+                            }}
+                          >
+                            <Trash2 />
+                            {b.trash ? "永久删除" : "移至回收站"}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </article>
+                ))}
+                {!selected.length && (
+                  <div className="empty">
+                    <BookOpen />
+                    {page === 3
+                      ? "回收站为空"
+                      : books.length
+                        ? "没有符合条件的作品"
+                        : "点击「新建书籍」，开始你的第一本小说"}
+                  </div>
+                )}
+              </div>
+            )}
+            {page === 1 && (
+              <div className="books">
+                {lib.notes.map((n) => (
+                  <article key={n.id} className="book">
+                    <button className="note" onClick={() => setNote({ ...n })}>
+                      <h3>{n.title}</h3>
+                      <p>{n.body}</p>
+                    </button>
+                  </article>
+                ))}
+                {!lib.notes.length && (
+                  <div className="empty">
+                    <NotebookPen />
+                    把故事片段、人物对白和灵感记在这里
+                  </div>
+                )}
+              </div>
+            )}
+            {page === 2 && <Stats lib={lib} books={books} />}
+          </main>
+        </>
+      )}
+      {note && (
+        <Dialog title="灵感笔记" close={() => setNote(undefined)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!note.title.trim()) return;
+              lib.notes = [note, ...lib.notes.filter((n) => n.id !== note.id)];
+              save();
+              setNote(undefined);
+            }}
+          >
+            <label>
+              标题
+              <input
+                required
+                autoFocus
+                value={note.title}
+                onChange={(e) => setNote({ ...note, title: e.target.value })}
+              />
+            </label>
+            <label>
+              内容
+              <textarea
+                rows={9}
+                value={note.body}
+                onChange={(e) => setNote({ ...note, body: e.target.value })}
+              />
+            </label>
+            <footer>
+              {lib.notes.some((n) => n.id === note.id) && (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => {
+                    if (confirm("删除这条笔记？")) {
+                      lib.notes = lib.notes.filter((n) => n.id !== note.id);
+                      save();
+                      setNote(undefined);
+                    }
+                  }}
+                >
+                  删除
+                </button>
+              )}
+              <button className="primary" disabled={!note.title.trim()}>
+                保存笔记
+              </button>
+            </footer>
+          </form>
+        </Dialog>
+      )}
+      {edit !== undefined && (
+        <BookInfo
+          initial={edit ?? undefined}
+          close={() => setEdit(undefined)}
+          submit={(data) => {
+            if (edit) {
+              Object.assign(edit, data, { modified: Date.now() });
+              save();
+            } else {
+              const b = book(data.title, data.genre, data.cover);
+              lib.books.unshift(b);
+              go(0);
+              open(b);
+            }
+            setEdit(undefined);
+          }}
+        />
+      )}
+      {prefs && (
+        <Preferences lib={lib} close={() => setPrefs(false)} save={save} />
+      )}
+      {msg && <div className="toast">{msg}</div>}
+      {issue && (
+        <div className="toast">
+          {issue === "conflict"
+            ? "其他标签页已修改书库，请先备份当前书稿再刷新。"
+            : "本地保存失败，请检查存储空间并导出备份。"}
+          {active && <button onClick={() => backup(active)}>导出备份</button>}
+        </div>
+      )}
+    </>
+  );
+}
+function Brand() {
+  return (
+    <div className="brand">
+      <img src="./feather.svg" alt="" />
+      星程写作
+    </div>
+  );
+}
+function position(b: Book) {
+  const { v, c } = current(b);
+  return b.done
+    ? "全书已完结"
+    : b.step === 3 && c
+      ? label(b.volumes.indexOf(v), "卷", v.title) +
+        "　 /　 " +
+        label(chapters(b).indexOf(c), "章", c.title)
+      : "当前阶段 · " + steps[b.step];
+}
+function Stats({ lib, books }: { lib: Library; books: Book[] }) {
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - 6 + i);
+    return day(d);
+  });
+  const peak = Math.max(1, ...week.map((k) => lib.log[k] || 0));
+  return (
+    <>
+      <div className="books">
+        {[
+          ["作品总数", books.length],
+          ["正文总字数", books.reduce((n, b) => n + words(b), 0)],
+          ["写作天数", Object.values(lib.log).filter(Boolean).length],
+        ].map(([label, n]) => (
+          <article className="book stat" key={label}>
+            {label}
+            <h1>{fmt(+n)}</h1>
+          </article>
+        ))}
+      </div>
+      <article className="book stat">
+        <h3>近七天新增字数</h3>
+        <div className="bars">
+          {week.map((k) => (
+            <div key={k}>
+              {fmt(lib.log[k] || 0)}
+              <i
+                style={{
+                  height: Math.max(2, ((lib.log[k] || 0) / peak) * 180),
+                }}
+              />
+              {k.slice(5)}
+            </div>
+          ))}
+        </div>
+      </article>
+    </>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+get<Stored>(key)
+  .then((stored) => {
+    revision = stored?.revision ?? "";
+    root.render(<App lib={stored?.lib ?? examples()} />);
+  })
+  .catch(() =>
+    root.render(<p>无法读取本地书库，请允许浏览器使用 IndexedDB 后刷新。</p>),
+  );
