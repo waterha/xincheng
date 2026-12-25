@@ -530,68 +530,21 @@ aside nav svg {
   gap: clamp(14px, 1.4vw, 25px);
   padding: clamp(15px, 1.4vw, 24px);
 }
-.cover {
-  width: clamp(90px, 7.25vw, 136px);
-  aspect-ratio: 2/3;
-  border-radius: 4px 7px 7px 4px;
-  box-shadow: 0 4px 8px #1e2c3021;
-  background: center/cover;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  flex: none;
-  align-self: center;
-  container-type: inline-size;
-}
-.cover:before {
+.open::before {
   content: "";
-  position: absolute;
+  flex: none;
+  width: 4px;
+  border-radius: 4px;
+  background: #85b3a4;
+}
+.open:has(.finished)::before {
+  background: #d9b981;
+}
+.loading-book {
+  position: fixed;
   inset: 0;
-  border-radius: inherit;
-  background:
-    linear-gradient(90deg, #0003, #fff2 3%, #0002 6%, transparent 9%),
-    linear-gradient(#14201f2b, transparent);
-}
-.cover b {
-  font:
-    500 22cqw/1 STXingkai,
-    STKaiti,
-    KaiTi,
-    "Songti SC",
-    serif;
-  writing-mode: vertical-rl;
-  color: white;
-  text-shadow: 0 2px 5px #0009;
-  position: relative;
-  letter-spacing: 0.1em;
-  max-height: 90%;
-  overflow: hidden;
-}
-.c0 {
-  background-image: url(/0.webp);
-}
-.c1 {
-  background-image: url(/1.webp);
-}
-.c2 {
-  background-image: url(/2.webp);
-}
-.c2 b {
-  color: #fffdf4;
-  text-shadow:
-    0 1px 4px #722b15,
-    0 1px 12px #6c1e02;
-}
-.c3 {
-  background-image: linear-gradient(#225e5a99, #162b28bd), url(/mist.webp);
-  background-position: 42% center;
-}
-.c4 {
-  background-image: linear-gradient(155deg, #a5774f, #4c3028);
-}
-.c5 {
-  background-image: linear-gradient(155deg, #8980ae, #393154);
+  z-index: 10;
+  cursor: progress;
 }
 .info {
   min-width: 0;
@@ -668,9 +621,6 @@ aside nav svg {
 .list {
   grid-template-columns: 1fr;
   gap: 10px;
-}
-.list .cover {
-  width: 44px;
 }
 .list .info {
   flex-direction: row;
@@ -792,32 +742,6 @@ form > h3 {
 .two label {
   min-width: 0;
 }
-.covers {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 11px;
-  margin-top: 12px;
-}
-.covers button {
-  position: relative;
-  border-radius: 6px;
-}
-.covers .cover {
-  width: 100%;
-}
-.chosen {
-  outline: 2px solid var(--green);
-  outline-offset: 3px;
-}
-.chosen svg {
-  position: absolute;
-  bottom: 3px;
-  right: 3px;
-  border-radius: 50%;
-  padding: 3px;
-  background: var(--green);
-  color: white;
-}
 .toast {
   position: fixed;
   bottom: 28px;
@@ -894,9 +818,6 @@ form > h3 {
   gap: 22px;
   border-bottom: 1px solid var(--border);
   padding-bottom: 20px;
-}
-.identity .cover {
-  width: 60px;
 }
 .identity .link {
   margin-top: 12px;
@@ -1104,9 +1025,6 @@ textarea.body {
   .info h3 {
     font-size: 16px;
   }
-  .cover {
-    width: 82px;
-  }
   .more {
     right: 6px;
     top: 8px;
@@ -1171,9 +1089,6 @@ textarea.body {
   }
   .goal {
     margin: 20px 4px;
-  }
-  .cover {
-    width: 90px;
   }
 }
 @media (max-width: 730px) {
@@ -1336,9 +1251,6 @@ textarea.body {
   .identity h2 {
     font-size: 17px;
   }
-  .identity .cover {
-    width: 48px;
-  }
   .writingdesk {
     display: block;
   }
@@ -1383,9 +1295,6 @@ textarea.body {
     white-space: normal;
     line-height: 1.6;
     max-height: 3.2em;
-  }
-  .covers {
-    gap: 7px;
   }
 }
 .steps span {

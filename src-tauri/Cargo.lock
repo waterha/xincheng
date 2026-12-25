@@ -3864,9 +3864,12 @@ dependencies = [
 name = "xincheng"
 version = "1.0.0"
 dependencies = [
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

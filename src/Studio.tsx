@@ -55,7 +55,7 @@ const fieldTasks: Record<string, Task> = {
   收尾笔记: "ending",
 };
 import { Assist } from "./Assistant";
-import { Cover, Dialog } from "./ui";
+import { Dialog } from "./ui";
 type Props = {
   book: Book;
   lib: Library;
@@ -65,7 +65,13 @@ type Props = {
   settings: (models?: boolean) => void;
   edit: () => void;
 };
-const titles = ["作品设定", "全书大纲", "章节规划", "正文创作", "收尾与通读"];
+export const titles = [
+  "作品设定",
+  "全书大纲",
+  "章节规划",
+  "正文创作",
+  "收尾与通读",
+];
 export function Studio({
   book: b,
   lib,
@@ -395,11 +401,10 @@ export function Studio({
           <>
             <div className="panel">
               <div className="row identity">
-                <Cover {...b} />
                 <div className="grow">
                   <h2>{b.title}</h2>
                   <button className="link" onClick={edit}>
-                    编辑书名与封面
+                    编辑书籍信息
                   </button>
                 </div>
               </div>

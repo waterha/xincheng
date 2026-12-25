@@ -8,6 +8,8 @@ export const checks = [
 import { readTags, type Tags } from "./genres.ts";
 export type Item = { id: string; title: string; summary: string };
 export type Chapter = Item & {
+  // Desktop shelf only. The editor and exports always load the full chapter.
+  savedChars?: number;
   body: string;
   memo?: string;
   checked: boolean;
@@ -79,6 +81,7 @@ export function migrateBook(b: Book) {
     if (!Array.isArray(old.arcs)) throw Error("缺少卷内章节");
     v.chapters = old.arcs.flatMap((group) => {
       if (!Array.isArray(group.chapters)) throw Error("缺少章节");
+      for (const c of group.chapters) c.versions ??= [];
       return group.chapters;
     });
     v.legacyNotes = old.arcs
@@ -116,7 +119,7 @@ export function book(title: string, genre: string, cover: number): Book {
 export const chars = (s: string) => s.replace(/\s/g, "").length;
 export const chapters = (b: Book) => b.volumes.flatMap((v) => v.chapters);
 export const words = (b: Book) =>
-  chapters(b).reduce((n, c) => n + chars(c.body), 0);
+  chapters(b).reduce((n, c) => n + (c.savedChars ?? chars(c.body)), 0);
 export const fmt = (n: number) => n.toLocaleString("en-US");
 export function day(d = new Date()) {
   return [
@@ -194,7 +197,9 @@ export function workflow(b: Book) {
         remaining +
         " 卷待规划。每卷至少一章，请补全章节名和章节大纲。",
     };
-  const incomplete = chapters(b).findIndex((c) => !c.body.trim());
+  const incomplete = chapters(b).findIndex(
+    (c) => !(c.savedChars ?? c.body.trim()),
+  );
   if (incomplete !== -1)
     return {
       limit: 3,

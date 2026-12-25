@@ -1,6 +1,13 @@
 import { useState, useEffect, useReducer, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { desktop, loadLibrary, saveLibrary, beforeClose } from "./storage";
+import {
+  desktop,
+  loadLibrary,
+  loadManuscript,
+  saveLibrary,
+  beforeClose,
+} from "./storage";
+import { needsText, releaseText } from "./manuscripts";
 import {
   LibraryBig,
   Trash2,
@@ -53,10 +60,10 @@ import {
 import { loadPagekin } from "./pagekin";
 import { examples } from "./examples";
 import { tagList } from "./genres";
-import { Dialog, BookInfo, Cover } from "./ui";
+import { Dialog, BookInfo } from "./ui";
 import { Preferences } from "./Preferences";
 import { AskAI, Assist, Assistant, type Request } from "./Assistant";
-import { Studio } from "./Studio";
+import { Studio, titles } from "./Studio";
 import "./style.css";
 const nav = [
   ["我的书架", LibraryBig],
@@ -79,6 +86,7 @@ function App({ lib }: { lib: Library }) {
     [list, setList] = useState(false),
     [order, setOrder] = useState("modified");
   const [modelSetup, setModelSetup] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [active, setActive] = useState<Book>(),
     [edit, setEdit] = useState<Book | null>(),
     [menu, setMenu] = useState<Book>(),
@@ -195,6 +203,24 @@ function App({ lib }: { lib: Library }) {
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
+  async function withText(b: Book, action: (book: Book) => void) {
+    if (loading) return;
+    if (desktop && needsText(b)) {
+      setLoading(true);
+      try {
+        flush();
+        await saving;
+        await loadManuscript(b, revision);
+      } catch (error) {
+        if (error === "conflict") issue = "conflict";
+        else notify("无法读取章节，请检查本地书库，原文件未被覆盖。");
+        return;
+      } finally {
+        setLoading(false);
+      }
+    }
+    action(b);
+  }
   function open(b: Book) {
     b.step = resumeStep(b);
     history.pushState({}, "", location.href);
@@ -214,6 +240,10 @@ function App({ lib }: { lib: Library }) {
     : dirty || pending
       ? "保存中…"
       : "已保存到本地";
+  useEffect(() => {
+    if (desktop && !active && !edit && !loading && !dirty && !pending && !issue)
+      lib.books.forEach(releaseText);
+  }, [active, edit, loading, status]);
   const importBackup = async (file: File) => {
     try {
       const b = restore(await file.text());
@@ -353,7 +383,10 @@ function App({ lib }: { lib: Library }) {
                     </div>
                     <h2>{recent.title}</h2>
                     <div className="breadcrumb">{position(recent)}</div>
-                    <button className="primary" onClick={() => open(recent)}>
+                    <button
+                      className="primary"
+                      onClick={() => withText(recent, open)}
+                    >
                       {recent.done ? "通读全书" : "继续写作"}
                       <ArrowRight />
                     </button>
@@ -421,19 +454,21 @@ function App({ lib }: { lib: Library }) {
                   <article className="book" key={b.id}>
                     <button
                       className="open"
-                      onClick={() => (page === 3 ? setMenu(b) : open(b))}
+                      onClick={() =>
+                        page === 3 ? setMenu(b) : withText(b, open)
+                      }
                     >
-                      <Cover {...b} />
                       <div className="info">
                         <h3>{b.title}</h3>
                         <div className="tags">
                           <span>{b.genre || "未分类"}</span>
                           <span className={b.done ? "finished" : "writing"}>
-                            {b.done ? "已完结" : "创作中"}
+                            {b.done ? "已完结" : titles[resumeStep(b)]}
                           </span>
                         </div>
                         <div className="count">
-                          {fmt(words(b))} 字 <em>·</em> {chapters(b).length} 章
+                          {fmt(words(b))} 字 <em>·</em> {b.volumes.length} 卷{" "}
+                          <em>·</em> {chapters(b).length} 章
                         </div>
                         <small>
                           <Clock3 />
@@ -470,18 +505,20 @@ function App({ lib }: { lib: Library }) {
                               恢复书籍
                             </button>
                           ) : (
-                            <button onClick={() => setEdit(b)}>
+                            <button onClick={() => withText(b, setEdit)}>
                               <PenLine />
                               编辑书籍
                             </button>
                           )}
-                          <button onClick={() => backup(b)}>
+                          <button onClick={() => withText(b, backup)}>
                             <Download />
                             导出备份
                           </button>
                           <button
                             onClick={() =>
-                              download(b.title + ".txt", manuscript(b))
+                              withText(b, (book) =>
+                                download(book.title + ".txt", manuscript(book)),
+                              )
                             }
                           >
                             <FileText />
@@ -632,7 +669,7 @@ function App({ lib }: { lib: Library }) {
               if (limit < 4) edit.done = false;
               save();
             } else {
-              const b = book(data.title, data.genre, data.cover);
+              const b = book(data.title, data.genre, 3);
               b.tags = data.tags;
               lib.books.unshift(b);
               go(0);
@@ -661,6 +698,9 @@ function App({ lib }: { lib: Library }) {
           }}
           save={save}
         />
+      )}
+      {loading && (
+        <div className="loading-book" role="status" aria-label="正在读取书稿" />
       )}
       {msg && <div className="toast">{msg}</div>}
       {issue && (
