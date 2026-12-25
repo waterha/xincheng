@@ -32,6 +32,8 @@ import {
   type Scope,
   type Profile,
 } from "./writing";
+import { pagekin, pagekinOptions } from "./pagekin";
+import { PagekinLibrary } from "./PagekinLibrary";
 import { localSkill, githubSkill } from "./skills";
 
 const tabs = [
@@ -252,11 +254,30 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                     <option value="inherit">
                       {project
                         ? "跟随全局 · " +
-                          (choices.find((x) => x.id === cfg.global.bindings[id])
-                            ?.name || "不使用")
+                          ([...choices, ...pagekinOptions].find(
+                            (x) => x.id === cfg.global.bindings[id],
+                          )?.name || "不使用")
                         : "不使用"}
                     </option>
                     {project && <option value="">不使用</option>}
+                    {(["zh", "en"] as const).map((language) => (
+                      <optgroup
+                        key={language}
+                        label={
+                          "Pagekin · " +
+                          (language === "zh" ? "中文" : "English")
+                        }
+                      >
+                        {pagekin.map((pair) => (
+                          <option
+                            key={pair[language].id}
+                            value={pair[language].id}
+                          >
+                            {pair[language].name} · Pagekin
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
                     {choices.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
@@ -265,6 +286,15 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                   </select>
                 </label>
               ))}
+              {!entry && (
+                <PagekinLibrary
+                  scope={scope}
+                  global={cfg.global}
+                  copy={setEntry}
+                  refresh={refresh}
+                  key={project ? "project" : "global"}
+                />
+              )}
               <Skills
                 scope={scope}
                 all={choices}
@@ -581,12 +611,13 @@ function Skills({
   const existing = scope.skills.find((x) => x.id === entry?.id);
   return (
     <div className="skillLibrary">
-      <h3>Skill 库</h3>
+      <h3>星程内置与自定义 Skill</h3>
       {entry ? (
         <div className="block">
           <label>
             Skill 名称
             <input
+              autoFocus
               value={entry.name}
               onChange={(e) => setEntry({ ...entry, name: e.target.value })}
             />

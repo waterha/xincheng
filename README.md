@@ -71,4 +71,16 @@ npm run preview
 
 ## 许可
 
-[MIT](LICENSE)
+星程自身代码采用 [MIT](LICENSE) 许可。单独收录的 Pagekin 1.5.6 [写作规则包](public/pagekin/skills.json) 与 [verify 验证资料归档](docs/pagekin/verify.zip) 保留上游 [GPL-3.0](public/pagekin/LICENSE.txt) 许可，详见[来源说明](public/pagekin/NOTICE.md)。
+
+### Pagekin 写作 Skill
+
+打开「偏好设置 → 写作 Skill」。在阶段下拉菜单选择 Pagekin 的中文或英文规则，或展开下方的 Pagekin 卡片，选择语言、绑定阶段后保存。推荐阶段可自行更换。保留星程原有的四项规则与现有绑定。两个来源都有「连续性检查」，可通过下拉菜单中的 Pagekin 后缀区分。
+
+| 推荐阶段 | Pagekin 原版规则 |
+| --- | --- |
+| 规划 | 长篇连续性与场景推进、脑暴创意、角色分析 |
+| 审稿 | AI 写作痕迹审阅、章节审阅、连续性检查 |
+| 修稿 | 自然语言润色、写作教练 |
+
+选择 English 会使用英文规则原文，小说输出语言仍由写作任务控制。可以复制为自定义规则后再编辑。规则包随站点分发，无需安装 Pagekin。归档中的 verify 用于 Pagekin 的 Electron 开发测试，不会在星程中加载或执行。

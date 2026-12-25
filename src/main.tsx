@@ -50,6 +50,7 @@ import {
   manuscript,
   uid,
 } from "./model";
+import { loadPagekin } from "./pagekin";
 import { examples } from "./examples";
 import { Dialog, BookInfo, Cover } from "./ui";
 import { Preferences } from "./Preferences";
@@ -725,8 +726,8 @@ function Stats({ lib, books }: { lib: Library; books: Book[] }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-get<Stored>(key)
-  .then((stored) => {
+Promise.all([get<Stored>(key), loadPagekin()])
+  .then(([stored]) => {
     revision = stored?.revision ?? "";
     const lib = stored?.lib ?? examples();
     lib.books.forEach(migrateBook);

@@ -1802,3 +1802,49 @@ dialog.wideDialog {
     grid-template-columns: 1fr;
   }
 }
+.pagekinLibrary {
+  border-top: 1px solid var(--border);
+  padding: 18px 0 6px;
+}
+.pagekinLibrary a {
+  color: var(--green);
+}
+.pagekinLibrary .packCard {
+  padding: 0;
+}
+.packCard summary {
+  padding: 13px 0;
+}
+.packCard summary::marker {
+  color: var(--green);
+}
+.packCard summary small {
+  display: inline-block;
+  margin-left: 12px;
+  font-size: 12px;
+}
+.packCard .pre {
+  max-height: 16rem;
+  overflow: auto;
+  background: #f5f8f6;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.packCard .row:last-child {
+  margin: 14px 0 18px;
+}
+.packCard p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.packCard[open] summary strong {
+  color: var(--green);
+}
+@media (max-width: 520px) {
+  .packCard summary small {
+    display: block;
+    margin-left: 18px;
+  }
+}
