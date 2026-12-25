@@ -26,6 +26,18 @@
   z-index: 30;
   overflow: hidden;
 }
+.assignmentFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(80px, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+@media (max-width: 650px) {
+  .assignmentFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .generationQueue header {
   display: flex;
   align-items: center;

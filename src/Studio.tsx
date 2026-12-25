@@ -36,6 +36,7 @@ import {
   current,
   words,
   chapters,
+  firstNumber,
   day,
   chars,
   fmt,
@@ -47,6 +48,9 @@ import {
 import { GenreField } from "./GenreField";
 import { Planning } from "./Planning";
 import { VolumeGenerator } from "./VolumeGenerator";
+import { VolumeAssignment } from "./VolumeAssignment";
+import { assignedVolumes } from "./volumes";
+import { unassignedVolume } from "./model";
 import type { Task } from "./writing";
 const fieldTasks: Record<string, Task> = {
   作品简介: "blurb",
@@ -109,7 +113,10 @@ export function Studio({
   function go(i: number) {
     if (i > limit) return;
     if (i === 2 && s < 2) {
-      const first = b.volumes.find((x) => !planned(x)) ?? b.volumes[0];
+      const first =
+        b.volumes.find((x) => !planned(x)) ??
+        b.volumes[0] ??
+        unassignedVolume(b);
       choose(
         first,
         first.chapters.find((x) => !described(x)),
@@ -123,17 +130,59 @@ export function Studio({
     save();
     window.scrollTo(0, 0);
   }
-  const nextButton = s < 4 && (
-    <button
-      className="primary"
-      disabled={s >= limit}
-      title={s >= limit ? hint : undefined}
-      onClick={() => go(s + 1)}
-    >
-      下一步 · {steps[s + 1]}
-      <ArrowRight />
-    </button>
-  );
+  const nextButton =
+    s <= 2 ? (
+      <div className="row wrap">
+        {s === 0 ? (
+          <>
+            <button
+              className="outline"
+              disabled={limit < 2}
+              title={limit < 2 ? hint : undefined}
+              onClick={() => go(1)}
+            >
+              写分卷大纲
+            </button>
+            <button
+              className="primary"
+              disabled={limit < 2}
+              title={limit < 2 ? hint : undefined}
+              onClick={() => go(2)}
+            >
+              规划章节
+              <ArrowRight />
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="outline" onClick={() => go(s === 1 ? 2 : 1)}>
+              {s === 1 ? "去规划章节" : "去写分卷大纲"}
+            </button>
+            <button
+              className="primary"
+              disabled={limit < 3}
+              title={limit < 3 ? hint : undefined}
+              onClick={() => go(3)}
+            >
+              进入正文创作
+              <ArrowRight />
+            </button>
+          </>
+        )}
+      </div>
+    ) : (
+      s < 4 && (
+        <button
+          className="primary"
+          disabled={s >= limit}
+          title={s >= limit ? hint : undefined}
+          onClick={() => go(s + 1)}
+        >
+          下一步 · {steps[s + 1]}
+          <ArrowRight />
+        </button>
+      )
+    );
   function choose(v: Volume, c?: Chapter) {
     b.volume = v.id;
     b.chapter = c?.id || "";
@@ -194,9 +243,13 @@ export function Studio({
     );
   }
   function editVolumes() {
-    const items = b.volumes;
+    const items = assignedVolumes(b);
+    const commit = () => {
+      b.volumes = [...items, ...b.volumes.filter((v) => v.unassigned)];
+    };
     return (
       <>
+        <VolumeAssignment book={b} update={update} />
         <div className="row between">
           <h3>分卷大纲 · {items.length}</h3>
           <button
@@ -204,6 +257,7 @@ export function Studio({
             onClick={() => {
               const x = volume();
               items.push(x);
+              commit();
               update();
               requestAnimationFrame(() =>
                 document.getElementById(x.id)?.focus(),
@@ -222,6 +276,11 @@ export function Studio({
           <div className="block" key={x.id}>
             <div className="row">
               <b>{label(i, "卷", "")}</b>
+              <small>
+                {x.chapters.length
+                  ? `第 ${firstNumber(b, x)} 章至第 ${firstNumber(b, x) + x.chapters.length - 1} 章`
+                  : "尚未划入章节"}
+              </small>
               <input
                 className="grow"
                 id={x.id}
@@ -245,7 +304,7 @@ export function Studio({
                   update();
                 }}
               />
-              {actions(items, x, i)}
+              {actions(items, x, i, commit)}
             </div>
             {text(x, "summary", "本卷走向", "本卷的主要事件、转折与收束…", 14)}
           </div>
@@ -253,12 +312,18 @@ export function Studio({
       </>
     );
   }
-  function actions<T extends { title: string }>(items: T[], x: T, i: number) {
+  function actions<T extends { title: string }>(
+    items: T[],
+    x: T,
+    i: number,
+    commit?: () => void,
+  ) {
     const move = (j: number) => {
       const { v, c } = current(b);
       if (v) choose(v, c);
       items.splice(i, 1);
       items.splice(j, 0, x);
+      commit?.();
       update();
     };
     return (
@@ -292,6 +357,7 @@ export function Studio({
               )
             ) {
               items.splice(i, 1);
+              commit?.();
               update();
             }
           }}
@@ -368,8 +434,26 @@ export function Studio({
             }
             onClick={() => go(i)}
           >
-            <span className={i < limit ? "complete" : ""}>
-              {i > limit ? <LockKeyhole /> : i < limit ? <Check /> : i + 1}
+            <span
+              className={
+                i < limit &&
+                (i !== 1 ||
+                  (assignedVolumes(b).length > 0 &&
+                    assignedVolumes(b).every(described)))
+                  ? "complete"
+                  : ""
+              }
+            >
+              {i > limit ? (
+                <LockKeyhole />
+              ) : i < limit &&
+                (i !== 1 ||
+                  (assignedVolumes(b).length > 0 &&
+                    assignedVolumes(b).every(described))) ? (
+                <Check />
+              ) : (
+                i + 1
+              )}
             </span>
             {name}
           </button>

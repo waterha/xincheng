@@ -614,7 +614,8 @@ function App({ lib }: { lib: Library }) {
                           </span>
                         </div>
                         <div className="count">
-                          {fmt(words(b))} 字 <em>·</em> {b.volumes.length} 卷{" "}
+                          {fmt(words(b))} 字 <em>·</em>{" "}
+                          {b.volumes.filter((v) => !v.unassigned).length} 卷{" "}
                           <em>·</em> {chapters(b).length} 章
                         </div>
                         <small>

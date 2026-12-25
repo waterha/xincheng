@@ -121,7 +121,7 @@ function configured() {
   b.cast[0].gender = "未说明";
   return b;
 }
-test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续", () => {
+test("设定完成后同时开放大纲和规划，未完成设定仍会阻止继续", () => {
   const b = configured();
   for (const key of ["genre", "world", "rules", "background"]) {
     assert.equal(workflow({ ...b, [key]: "　 " }).limit, 0);
@@ -129,9 +129,9 @@ test("从设定逐步解锁，空白字段和未完成的分卷会阻止继续",
   assert.equal(workflow({ ...b, genre: "未分类" }).limit, 0);
   assert.equal(workflow({ ...b, cast: [] }).limit, 0);
   assert.equal(workflow({ ...b, cast: [character("季云")] }).limit, 0);
-  assert.equal(workflow(b).limit, 1);
+  assert.equal(workflow(b).limit, 2);
   b.volumes.push(volume("启程", "出发"), volume("归途"));
-  assert.equal(workflow(b).limit, 1);
+  assert.equal(workflow(b).limit, 2);
   b.volumes[1].summary = "回家";
   assert.equal(workflow(b).limit, 2);
 });

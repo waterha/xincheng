@@ -3,6 +3,7 @@ import { Settings, Sparkles } from "lucide-react";
 import { Dialog } from "./Dialog";
 import {
   firstNumber,
+  volumeLabel,
   label,
   type Book,
   type Chapter,
@@ -81,7 +82,7 @@ export function OutlineGenerator({
     if (invalid) return;
     const offset = range.start - first;
     queue.add({
-      title: `${book.title} · ${label(book.volumes.indexOf(v), "卷", v.title)}`,
+      title: `${book.title} · ${volumeLabel(book, v)}`,
       field: `第 ${range.start} 章至第 ${range.end} 章大纲`,
       bookId: book.id,
       available: () => book.volumes.includes(v),
@@ -126,7 +127,7 @@ export function OutlineGenerator({
     <Dialog title="AI 生成大纲" close={close}>
       <div className="assistant generator">
         <div className="direction">
-          <b>{label(book.volumes.indexOf(v), "卷", v.title)}</b>
+          <b>{volumeLabel(book, v)}</b>
           <div className="pre">{v.summary}</div>
         </div>
         <div className="rangeFields">

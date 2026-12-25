@@ -123,24 +123,30 @@ export function Assistant({
         if (!latest) return false;
         if (person && !latest.cast.includes(person)) return false;
         if (
-          (chapterTask ||
-            task === "volume" ||
-            (task === "name" && req.field === "卷名")) &&
+          (task === "volume" || (task === "name" && req.field === "卷名")) &&
           entity?.v &&
           !latest.volumes.includes(entity.v)
         )
           return false;
-        if (chapterTask && entity?.c && !entity.v.chapters.includes(entity.c))
+        if (
+          chapterTask &&
+          entity?.c &&
+          !latest.volumes.some((v) => v.chapters.includes(entity.c))
+        )
           return false;
         return true;
       },
       run: async (signal, progress, commit) => {
         const latest = lib.books.find((book) => book.id === bound?.id);
+        const owner =
+          chapterTask && entity?.c
+            ? latest?.volumes.find((v) => v.chapters.includes(entity.c))
+            : undefined;
         const book =
           latest && bound
             ? {
                 ...latest,
-                volume: entity?.v?.id ?? bound.volume,
+                volume: owner?.id ?? entity?.v?.id ?? bound.volume,
                 chapter: entity?.c?.id ?? bound.chapter,
               }
             : bound;

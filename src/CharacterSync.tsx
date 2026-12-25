@@ -10,6 +10,7 @@ import {
 } from "./writing";
 import { useGenerationQueue } from "./GenerationQueue";
 import type { Book, Library } from "./model";
+import { assignedVolumes } from "./volumes";
 function outlineText(volume: Book["volumes"][number]) {
   return [
     volume.title,
@@ -41,7 +42,7 @@ export function CharacterSync({
       title: book.title,
       field: "跨卷重复角色",
       bookId: book.id,
-      available: () => book.volumes.length >= 2,
+      available: () => assignedVolumes(book).length >= 2,
       run: async (signal, progress, commit) => {
         const request = compose(
           config(lib),
@@ -61,7 +62,7 @@ export function CharacterSync({
           for (const name of names) {
             if (
               known.has(name) ||
-              !book.volumes.every((volume) =>
+              !assignedVolumes(book).every((volume) =>
                 outlineText(volume).includes(name),
               )
             )
@@ -81,7 +82,7 @@ export function CharacterSync({
     <Dialog title="同步跨卷重复角色" close={close}>
       <div className="assistant characterSync">
         <p className="muted">
-          只会自动加入在全部 {book.volumes.length}{" "}
+          只会自动加入在全部 {assignedVolumes(book).length}{" "}
           卷的卷走向或章节大纲中都出现的人物，已有角色会跳过。
         </p>
         <footer>
@@ -90,7 +91,7 @@ export function CharacterSync({
           ) : (
             <button
               className="primary"
-              disabled={book.volumes.length < 2}
+              disabled={assignedVolumes(book).length < 2}
               onClick={identify}
             >
               <Sparkles />

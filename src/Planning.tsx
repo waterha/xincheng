@@ -19,10 +19,13 @@ import {
   label,
   described,
   planned,
+  unassignedVolume,
+  volumeLabel,
 } from "./model";
 import { Assist } from "./Assistant";
 import { OutlineGenerator } from "./OutlineGenerator";
 import { CharacterSync } from "./CharacterSync";
+import { assignedVolumes } from "./volumes";
 
 type Props = {
   book: Book;
@@ -45,11 +48,29 @@ export function Planning({
   const { v, c } = current(book);
   const volumes = book.volumes;
   const vi = volumes.indexOf(v),
-    index = v.chapters.indexOf(c);
+    index = v?.chapters.indexOf(c) ?? -1;
   const numbers = new Map(chapters(book).map((x, i) => [x, i]));
   const [closed, setClosed] = useState<string[]>([]);
   const [generating, generate] = useState(false);
   const [syncing, sync] = useState(false);
+  function addUnassigned() {
+    const group = unassignedVolume(book);
+    const entry = chapter();
+    group.chapters.push(entry);
+    choose(group, entry);
+    update();
+  }
+  if (!v)
+    return (
+      <section className="panel empty">
+        <Files />
+        <h3>先规划章节，之后再划分卷</h3>
+        <button className="primary" onClick={addUnassigned}>
+          <Plus />
+          新建章节大纲
+        </button>
+      </section>
+    );
   function select(x: Volume, z?: Chapter) {
     setClosed((ids) => ids.filter((id) => id !== x.id));
     choose(x, z ?? x.chapters.find((entry) => !described(entry)));
@@ -73,9 +94,14 @@ export function Planning({
             章节目录
           </h3>
           <small>
-            已规划 {volumes.filter(planned).length} / {volumes.length} 卷
+            已规划 {chapters(book).filter(described).length} /{" "}
+            {chapters(book).length} 章
           </small>
         </header>
+        <button className="outline" onClick={addUnassigned}>
+          <Plus />
+          新增待分卷章节
+        </button>
         {volumes.map((x, i) => {
           const hidden = closed.includes(x.id);
           return (
@@ -83,7 +109,7 @@ export function Planning({
               <div className={"volumeRow" + (x === v ? " current" : "")}>
                 <button
                   className="icon"
-                  aria-label={(hidden ? "展开" : "收起") + label(i, "卷", "")}
+                  aria-label={(hidden ? "展开" : "收起") + volumeLabel(book, x)}
                   aria-expanded={!hidden}
                   onClick={() =>
                     setClosed(
@@ -96,7 +122,7 @@ export function Planning({
                   <ChevronDown />
                 </button>
                 <button className="chapterLink" onClick={() => select(x)}>
-                  <strong>{label(i, "卷", x.title)}</strong>
+                  <strong>{volumeLabel(book, x)}</strong>
                   <small>{x.chapters.length} 章</small>
                 </button>
               </div>
@@ -133,9 +159,9 @@ export function Planning({
       <div className="planEditor">
         <section className="panel">
           <header className="wrap">
-            <h2>{label(vi, "卷", v.title)}</h2>
+            <h2>{volumeLabel(book, v)}</h2>
             <div className="row wrap">
-              {volumes.length > 1 && (
+              {assignedVolumes(book).length > 1 && (
                 <button className="outline" onClick={() => sync(true)}>
                   <Sparkles />
                   同步重复角色
@@ -152,8 +178,12 @@ export function Planning({
             </div>
           </header>
           <div className="direction">
-            <b>本卷走向</b>
-            <div className="pre">{v.summary}</div>
+            <b>{v.unassigned ? "先规划，后分卷" : "本卷走向"}</b>
+            <div className="pre">
+              {v.unassigned
+                ? "可先填写或生成章节大纲，之后到大纲页按章节范围划分卷。"
+                : v.summary || "尚未填写，可先规划章节，之后补充本卷走向。"}
+            </div>
             {v.legacyNotes && (
               <details>
                 <summary>旧版规划笔记</summary>
@@ -223,7 +253,7 @@ export function Planning({
               上一卷
             </button>
             <small>
-              第 {vi + 1} 卷，共 {volumes.length} 卷
+              {volumeLabel(book, v)} · 共 {assignedVolumes(book).length} 卷
             </small>
             <button
               disabled={vi === volumes.length - 1}

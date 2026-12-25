@@ -22,7 +22,11 @@ export type Chapter = Item & {
   checked: boolean;
   versions: { date: number; body: string }[];
 };
-export type Volume = Item & { chapters: Chapter[]; legacyNotes?: string };
+export type Volume = Item & {
+  chapters: Chapter[];
+  legacyNotes?: string;
+  unassigned?: boolean;
+};
 export type Book = {
   importedText?: boolean;
   id: string;
@@ -168,6 +172,18 @@ export function current(b: Book) {
 }
 export const described = (item: Item) =>
   !!item.title.trim() && !!item.summary.trim();
+export const volumeLabel = (b: Book, v: Volume) =>
+  v.unassigned
+    ? "待分卷章节"
+    : label(b.volumes.filter((x) => !x.unassigned).indexOf(v), "卷", v.title);
+export function unassignedVolume(b: Book) {
+  let pending = b.volumes.find((v) => v.unassigned);
+  if (!pending) {
+    pending = { ...volume("待分卷章节"), unassigned: true };
+    b.volumes.push(pending);
+  }
+  return pending;
+}
 export const planned = (v: Volume) =>
   v.chapters.length > 0 && v.chapters.every(described);
 export function firstNumber(book: Book, v: Volume) {
@@ -188,7 +204,9 @@ export function workflow(b: Book) {
     chapters(b).length &&
     b.volumes.every((v) => v.chapters.length)
   )
-    return completion(b);
+    return b.volumes.some((v) => v.unassigned)
+      ? { limit: 2, hint: "请先将待分卷章节划入分卷" }
+      : completion(b);
   return planning(b);
 }
 function planning(b: Book) {
@@ -201,14 +219,25 @@ function planning(b: Book) {
   ].filter(Boolean);
   if (missing.length) return { limit: 0, hint: "请补充" + missing.join("、") };
   if (!b.volumes.length)
-    return { limit: 1, hint: "请新建分卷，填写卷名和本卷走向" };
-  const unfinished = b.volumes.findIndex((v) => !described(v));
+    return {
+      limit: 2,
+      hint: "可以先写分卷大纲，也可以先规划章节，之后按章节范围划分卷。",
+    };
+  if (b.volumes.some((v) => v.unassigned && v.chapters.length))
+    return { limit: 2, hint: "请在大纲页将待分卷章节划入分卷，再进入正文。" };
+  const volumes = b.volumes.filter((v) => !v.unassigned);
+  if (!volumes.length)
+    return {
+      limit: 2,
+      hint: "可以先规划章节，之后在大纲页划分卷并填写本卷走向。",
+    };
+  const unfinished = volumes.findIndex((v) => !described(v));
   if (unfinished >= 0)
     return {
-      limit: 1,
+      limit: 2,
       hint: "请补全" + label(unfinished, "卷", "") + "的卷名和走向",
     };
-  const remaining = b.volumes.filter((v) => !planned(v)).length;
+  const remaining = volumes.filter((v) => !planned(v)).length;
   if (remaining)
     return {
       limit: 2,
@@ -237,7 +266,7 @@ export function manuscript(b: Book) {
   const parts = ["《" + b.title + "》"];
   let i = 0;
   b.volumes.forEach((v, vi) => {
-    parts.push(label(vi, "卷", v.title));
+    parts.push(volumeLabel(b, v));
     v.chapters.forEach((c) => parts.push(label(i++, "章", c.title), c.body));
   });
   return parts.join("\n\n");
@@ -287,6 +316,7 @@ export function restore(text: string) {
   b.cast = src.cast.map((x) => read(character(), x));
   b.volumes = src.volumes.map((x) => {
     const v = read(volume(), x);
+    if (x.unassigned === true) v.unassigned = true;
     if (x.id === src.volume) b.volume = v.id;
     if (typeof x.legacyNotes === "string") v.legacyNotes = x.legacyNotes;
     v.chapters = x.chapters.map((z) => {

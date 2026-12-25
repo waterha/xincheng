@@ -3,7 +3,11 @@ import { useGenerationQueue } from "./GenerationQueue";
 import { Settings, Sparkles } from "lucide-react";
 import { Dialog } from "./Dialog";
 import type { Book, Library } from "./model";
-import { applyVolumeOutlines, validVolumeRange } from "./volumes";
+import {
+  applyVolumeOutlines,
+  validVolumeRange,
+  assignedVolumes,
+} from "./volumes";
 import {
   completion,
   compose,
@@ -25,8 +29,8 @@ export function VolumeGenerator({
   close: () => void;
   applied: () => void;
 }) {
-  const [start, setStart] = useState(book.volumes.length + 1);
-  const [end, setEnd] = useState(book.volumes.length + 3);
+  const [start, setStart] = useState(assignedVolumes(book).length + 1);
+  const [end, setEnd] = useState(assignedVolumes(book).length + 3);
   const [length, setLength] = useState(1500);
   const [prompt, setPrompt] = useState("");
   const queue = useGenerationQueue();
@@ -59,14 +63,18 @@ export function VolumeGenerator({
   const dismiss = close;
   function generate() {
     if (!valid) return;
-    const targetIds = book.volumes.slice(start - 1, end).map((v) => v.id);
+    const targetIds = assignedVolumes(book)
+      .slice(start - 1, end)
+      .map((v) => v.id);
     queue.add({
       title: `${book.title} · 第 ${start} 卷至第 ${end} 卷`,
       field: "分卷大纲",
       bookId: book.id,
       available: () =>
         targetIds.every((id) => book.volumes.some((v) => v.id === id)) &&
-        targetIds.every((id, i) => book.volumes[start - 1 + i]?.id === id),
+        targetIds.every(
+          (id, i) => assignedVolumes(book)[start - 1 + i]?.id === id,
+        ),
       run: async (signal, progress, commit) => {
         const resolved = compose(
           config(lib),
@@ -143,7 +151,7 @@ export function VolumeGenerator({
           <small>
             生成第 {start} 卷至第 {end} 卷，共 {count}{" "}
             卷。生成成功后直接写入对应位置，已有卷仅更新卷名和走向，章节与正文保留。
-            {start > book.volumes.length + 1 &&
+            {start > assignedVolumes(book).length + 1 &&
               "跳过的卷号会保留为空卷，补全后才能进入章节规划。"}
           </small>
         )}

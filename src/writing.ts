@@ -11,6 +11,7 @@ import {
   firstNumber,
   type Book,
   type Library,
+  volumeLabel,
 } from "./model.ts";
 
 import { genreGuide, tagList } from "./genres.ts";
@@ -305,8 +306,10 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
     世界观: b?.world,
     故事背景: b?.background,
     角色: b?.cast.map(characterInfo),
-    分卷大纲: b?.volumes.map((x, i) => [label(i, "卷", x.title), x.summary]),
-    当前卷: b && v ? label(b.volumes.indexOf(v), "卷", v.title) : undefined,
+    分卷大纲: b?.volumes
+      .filter((x) => !x.unassigned)
+      .map((x, i) => [label(i, "卷", x.title), x.summary]),
+    当前卷: b && v ? volumeLabel(b, v) : undefined,
     本卷走向: v?.summary,
     本卷章节大纲:
       task !== "ending"

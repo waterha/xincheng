@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { GenerationQueue } from "./generationJobs";
-import { current, label, type Book } from "./model";
+import { current, volumeLabel, type Book } from "./model";
 
 export const GenerationContext = createContext<GenerationQueue | null>(null);
 export function useGenerationQueue() {
@@ -29,7 +29,7 @@ export function generationTitle(book?: Book, field = "") {
   const volumeTask = chapterTask || /本卷走向|卷名/.test(field);
   return [
     book.title,
-    volumeTask && v && label(book.volumes.indexOf(v), "卷", v.title),
+    volumeTask && v && volumeLabel(book, v),
     chapterTask && c && c.title,
   ]
     .filter(Boolean)
