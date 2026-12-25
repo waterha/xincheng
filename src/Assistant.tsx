@@ -211,13 +211,9 @@ export function Assistant({
             {messages.map((x) => x.content).join("\n\n")}
           </div>
         </details>
-        {profile.endpoint && profile.model ? (
-          <p className="muted">
-            点击生成会将预览内容发送到 {profile.endpoint}，可能产生费用。
-          </p>
-        ) : (
+        {!profile.endpoint || !profile.model ? (
           <p>请先在「API 设置」中配置此阶段使用的模型。</p>
-        )}
+        ) : null}
         {error && (
           <p className="danger" role="alert">
             {error}

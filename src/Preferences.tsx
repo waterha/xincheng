@@ -118,8 +118,10 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
         }
       }
       sessionKeys.clear();
-      for (const p of cfg.profiles)
-        sessionKeys.set(p.id, keys.get(p.id)?.trim() || "");
+      for (const p of cfg.profiles) {
+        p.apiKey = keys.get(p.id)?.trim() || "";
+        sessionKeys.set(p.id, p.apiKey);
+      }
       Object.assign(lib, general, {
         ai: cfg,
         endpoint: cfg.profiles[0].endpoint,
@@ -246,10 +248,10 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                     <b>Windows 桌面版</b>
                     <br />
                     新书保存在你选择的文件夹里。书架记录、旧书和全局设置保存在
-                    %LOCALAPPDATA%\com.waterha.xincheng\library.json。关闭应用后会清空模型密钥。
+                    %LOCALAPPDATA%\com.waterha.xincheng\library.json，包含本机保存的 API 设置。
                   </>
                 ) : (
-                  "数据保存在当前浏览器，模型密钥仅保留至页面刷新。"
+                  "数据和 API 设置保存在当前浏览器的本地存储中。"
                 )}{" "}
                 请定期从书籍菜单导出 JSON 备份。
               </p>

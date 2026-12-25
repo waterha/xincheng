@@ -235,8 +235,7 @@ export function OutlineGenerator({
             )}
             {!invalid && profile.endpoint && (
               <small>
-                共 {count} 章，预计分 {batches} 次请求 {profile.endpoint}
-                ，可能产生费用。后续批次会参考前一批大纲。
+                共 {count} 章，预计分 {batches} 次生成。后续批次会参考前一批大纲。
               </small>
             )}
           </>

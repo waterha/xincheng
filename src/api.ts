@@ -73,6 +73,7 @@ export type Profile = {
   id: string;
   model: string;
   endpoint: string;
+  apiKey?: string;
   name?: string;
   provider?: string;
   protocol?: Protocol;

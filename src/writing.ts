@@ -127,16 +127,18 @@ export const emptyScope = (): Scope => ({
   routes: {},
   templates: {},
 });
+export const sessionKeys = new Map<string, string>();
 export function config(lib: Library): AIConfig {
-  return (
-    lib.ai ?? {
+  const result = lib.ai ?? {
       global: emptyScope(),
       books: {},
       profiles: [{ id: "default", model: lib.model, endpoint: lib.endpoint }],
-    }
-  );
+    };
+  for (const profile of result.profiles)
+    if (!sessionKeys.has(profile.id) && profile.apiKey)
+      sessionKeys.set(profile.id, profile.apiKey);
+  return result;
 }
-export const sessionKeys = new Map<string, string>();
 export const builtins: Skill[] = [
   {
     id: "structure",
