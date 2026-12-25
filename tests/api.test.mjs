@@ -167,6 +167,79 @@ test("限定输出、校验上下文与推理参数，优先采用服务商容�
   assert.throws(() => payload({ ...p, maxTokens: 1.1 }, messages), /正整数/);
 });
 
+test("兼容接口只采用最终内容，不合并 reasoning_content 或内容块中的思考信息", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            reasoning_content: "metadata",
+            content: [
+              { type: "thinking", text: "metadata" },
+              { type: "text", thought: true, text: "metadata" },
+              { type: "text", text: "中文正文" },
+            ],
+          },
+        },
+      ],
+    }),
+  );
+  assert.equal(
+    await completion(profile("chat"), "", messages, signal),
+    "中文正文",
+  );
+});
+
+test("Responses 忽略非 message 条目，即使其内容标为 output_text", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      output: [
+        {
+          type: "reasoning",
+          content: [{ type: "output_text", text: "metadata" }],
+        },
+        {
+          type: "message",
+          role: "assistant",
+          content: [{ type: "output_text", text: "中文正文" }],
+        },
+      ],
+    }),
+  );
+  assert.equal(
+    await completion(profile("responses"), "", messages, signal),
+    "中文正文",
+  );
+});
+
+test("正文通道混入英文过程说明时只返回中文成稿，仅返回思考字段时报错", async (t) => {
+  const mocked = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content:
+              "**Planned first volume outline**\nExample metadata.现实世界的时间突然静止。",
+          },
+        },
+      ],
+    }),
+  );
+  assert.equal(
+    await completion(profile("chat"), "", messages, signal),
+    "现实世界的时间突然静止。",
+  );
+  mocked.mock.mockImplementation(async () =>
+    Response.json({
+      choices: [{ message: { reasoning_content: "metadata" } }],
+    }),
+  );
+  await assert.rejects(
+    completion(profile("chat"), "", messages, signal),
+    /有效正文/,
+  );
+});
+
 test("Gemini 目录能翻页、去重并过滤非生成模型", async (t) => {
   let calls = 0;
   t.mock.method(globalThis, "fetch", async (url, init) => {

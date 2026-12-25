@@ -416,6 +416,7 @@ export function compose(cfg: AIConfig, target: Target, instruction: string) {
           : "",
         directions,
         format,
+        "最终内容使用简体中文，直接输出本次任务要求的成稿或指定格式。不要附加英文的过程说明、规划摘要、思考过程、完成报告或聊天开场白。JSON 字段名、必要的缩写及作者指定的外文专有名词可以保留。",
         task === "volume" && target.volumeLength !== undefined
           ? `本次只生成当前卷的完整剧情大纲，目标约 ${target.volumeLength} 字，字数不含卷名。按此篇幅展开具体剧情，不输出篇幅说明或写作建议。`
           : "",

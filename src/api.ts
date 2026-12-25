@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { cleanGeneratedText } from "./generatedText.ts";
 
 export const protocols = {
   chat: "OpenAI 兼容 · Chat Completions",
@@ -415,7 +416,11 @@ export async function completion(
       result =
         data?.output_text ||
         data?.output
-          ?.flatMap((x: { content?: unknown[] }) => x.content ?? [])
+          ?.filter(
+            (x: { type?: string; role?: string }) =>
+              x.type === "message" && (!x.role || x.role === "assistant"),
+          )
+          .flatMap((x: { content?: unknown[] }) => x.content ?? [])
           .filter((x: { type: string }) => x.type === "output_text")
           .map((x: { text: string }) => x.text)
           .join("");
@@ -434,10 +439,21 @@ export async function completion(
       break;
     default:
       result = data?.choices?.[0]?.message?.content;
+      if (Array.isArray(result))
+        result = result
+          .filter(
+            (part: { type?: string; thought?: boolean }) =>
+              ["text", "output_text"].includes(part.type ?? "") &&
+              !part.thought,
+          )
+          .map((part: { text?: string }) =>
+            typeof part.text === "string" ? part.text : "",
+          )
+          .join("");
   }
   if (typeof result !== "string" || !result.trim())
     throw Error("没有收到有效正文，请检查模型、输出限制和调用协议。");
-  return result.trim();
+  return cleanGeneratedText(result);
 }
 
 function positive(n: unknown) {
