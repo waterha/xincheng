@@ -12,6 +12,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Models, profileLabel } from "./Models";
+import { persistApiSettings } from "./apiSettings";
 import { setNetworkProxy, validateProfile } from "./api";
 import { desktop } from "./storage";
 import { Dialog } from "./ui";
@@ -64,9 +65,32 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
   const [keys] = useState(() => new Map(sessionKeys));
   const [general] = useState(() => ({ size: lib.size, goal: lib.goal }));
   const [, refresh] = useReducer((n) => n + 1, 0);
-  const [original] = useState(() => JSON.stringify([cfg, general, [...keys]]));
+  const [original, setOriginal] = useState(() =>
+    JSON.stringify([cfg, general, [...keys]]),
+  );
   const [entry, setEntry] = useState<Skill>();
   const changed = () => original !== JSON.stringify([cfg, general, [...keys]]);
+  function saveApi() {
+    persistApiSettings(lib, cfg, keys);
+    setOriginal((previous) => {
+      const baseline = JSON.parse(previous);
+      baseline[0].profiles = structuredClone(cfg.profiles);
+      baseline[0].proxy = structuredClone(cfg.proxy);
+      baseline[2] = [...keys];
+      const ids = new Set(cfg.profiles.map((profile) => profile.id));
+      for (const scope of [
+        baseline[0].global,
+        ...(Object.values(baseline[0].books) as Array<{
+          routes: Record<string, string>;
+        }>),
+      ])
+        for (const [stage, id] of Object.entries(scope.routes))
+          if (!ids.has(String(id))) delete scope.routes[stage];
+      return JSON.stringify(baseline);
+    });
+    save();
+    refresh();
+  }
   const project = book && local;
   const scope = project ? cfg.books[book.id] : cfg.global;
   function dismiss() {
@@ -248,7 +272,8 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                     <b>Windows 桌面版</b>
                     <br />
                     新书保存在你选择的文件夹里。书架记录、旧书和全局设置保存在
-                    %LOCALAPPDATA%\com.waterha.xincheng\library.json，包含本机保存的 API 设置。
+                    %LOCALAPPDATA%\com.waterha.xincheng\library.json，包含本机保存的
+                    API 设置。
                   </>
                 ) : (
                   "数据和 API 设置保存在当前浏览器的本地存储中。"
@@ -264,14 +289,18 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                 selected={selected}
                 select={setSelected}
                 keys={keys}
-                refresh={refresh}
+                refresh={saveApi}
                 remove={(id) => {
                   unbind(id, "routes");
                   keys.delete(id);
                   cfg.profiles = cfg.profiles.filter((p) => p.id !== id);
-                  refresh();
+                  saveApi();
                 }}
               />
+              <small>
+                API
+                设置修改后自动保存在本机，重启后会恢复所选协议、地址、密钥与模型。
+              </small>
               <details className="apiAdvanced">
                 <summary>
                   <ChevronRight />
@@ -287,7 +316,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                       spellCheck={false}
                       onChange={(e) => {
                         cfg.proxy!.host = e.target.value;
-                        refresh();
+                        saveApi();
                       }}
                     />
                   </label>
@@ -300,7 +329,7 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                       value={cfg.proxy?.port ?? 7890}
                       onChange={(e) => {
                         cfg.proxy!.port = Number(e.target.value) || 7890;
-                        refresh();
+                        saveApi();
                       }}
                     />
                   </label>
@@ -311,11 +340,15 @@ export function Preferences({ lib, book, save, close, initial = 0 }: Props) {
                     checked={cfg.proxy?.enabled ?? false}
                     onChange={(e) => {
                       cfg.proxy!.enabled = e.target.checked;
-                      refresh();
+                      saveApi();
                     }}
                   />
                   启用 HTTP 代理
                 </label>
+                <small>
+                  未启用手动代理时自动使用 Windows
+                  系统代理，每次请求重新读取，无需在重启后重新填写。
+                </small>
               </details>
             </>
           )}

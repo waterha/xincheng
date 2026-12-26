@@ -350,6 +350,7 @@ async function request(
   signal: AbortSignal,
   body?: object,
 ) {
+  const native = isTauri();
   const requestHeaders = {
     ...headers(p, key.trim()),
     ...(body ? { "Content-Type": "application/json" } : {}),
@@ -357,7 +358,7 @@ async function request(
   let status: number;
   let text: string;
   try {
-    if (isTauri()) {
+    if (native) {
       const result = await invoke<{ status: number; body: string }>(
         "api_request",
         {
@@ -386,8 +387,11 @@ async function request(
     }
   } catch (e) {
     if (signal.aborted) throw signal.reason;
-    if (isTauri() && (e as Error).message)
-      throw Error("连接 API 失败：" + (e as Error).message);
+    if (native) {
+      const detail =
+        typeof e === "string" ? e : (e as Error)?.message || "本机网络请求失败";
+      throw Error("连接 API 失败：" + detail);
+    }
     throw Error("无法连接，请检查网络、服务地址和跨域权限（CORS）。");
   }
   if (status < 200 || status >= 300) throw failure(status, text);

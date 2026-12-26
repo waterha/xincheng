@@ -977,7 +977,10 @@ function App({ lib }: { lib: Library }) {
             setModelSetup(false);
             setPrefs(false);
           }}
-          save={save}
+          save={() => {
+            save();
+            flush();
+          }}
         />
       )}
       {loading && (

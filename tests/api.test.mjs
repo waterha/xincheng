@@ -28,6 +28,39 @@ const messages = [
 ];
 const signal = new AbortController().signal;
 
+test("桌面原生错误保留字符串详情，不误报浏览器 CORS", async (t) => {
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const oldNative = Object.getOwnPropertyDescriptor(globalThis, "isTauri");
+  Object.defineProperty(globalThis, "isTauri", {
+    value: true,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "window", {
+    value: {
+      __TAURI_INTERNALS__: {
+        invoke: async () => {
+          throw "读取响应失败：WinHTTP 12029";
+        },
+      },
+    },
+    configurable: true,
+  });
+  t.after(() => {
+    if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow);
+    else delete globalThis.window;
+    if (oldNative) Object.defineProperty(globalThis, "isTauri", oldNative);
+    else delete globalThis.isTauri;
+  });
+  await assert.rejects(
+    completion(profile("responses"), "sample", messages, signal),
+    (error) => {
+      assert.match(error.message, /WinHTTP 12029/);
+      assert.doesNotMatch(error.message, /CORS/);
+      return true;
+    },
+  );
+});
+
 test("默认模型按排序更新，已绑定的旧配置仍按 ID 使用完整 URL", () => {
   const newer = profile("responses", { id: "next" });
   const cfg = { global: emptyScope(), books: {}, profiles: [newer, legacy] };
