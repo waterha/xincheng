@@ -307,7 +307,13 @@ export function Studio({
               />
               {actions(items, x, i, commit)}
             </div>
-            {text(x, "summary", "本卷走向", "本卷的主要事件、转折与收束…", 14)}
+            {text(
+              x,
+              "summary",
+              "本卷走向",
+              "本卷目标、主线走向、重要转折和卷末状态，具体章节留到规划中细化…",
+              14,
+            )}
             {x.legacyNotes && (
               <details>
                 <summary>旧版规划笔记</summary>

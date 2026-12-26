@@ -226,6 +226,11 @@ export function Assistant({
           </div>
         )}
         {task === "volume" && (
+          <small>
+            本次生成卷级剧情走向。具体章节、场景和对白留到第三步规划。
+          </small>
+        )}
+        {task === "volume" && (
           <label>
             卷大纲大约字数
             <input

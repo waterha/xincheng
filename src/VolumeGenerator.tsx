@@ -55,7 +55,7 @@ export function VolumeGenerator({
         count +
         " 卷，每卷分卷大纲约 " +
         length +
-        " 字。目标范围内已有的卷名和走向是作者的剧情依据，请在其基础上扩写或按补充要求修改。参考范围外的分卷衔接剧情，只返回指定范围。直接写出具体事件、冲突、转折和收束，不要输出建议、分析、提问或聊天内容。",
+        " 字。目标范围内已有的卷名和走向是作者的剧情依据，请概括本卷目标、主线发展、重要转折与卷末状态，参考范围外的分卷衔接剧情，只返回指定范围。具体章节和场景留到第三步规划，不要输出建议、分析、提问或聊天内容。",
     },
     prompt,
   );
@@ -85,7 +85,7 @@ export function VolumeGenerator({
             value: "",
             count,
             volumeRange: range,
-            extra: `仅生成第 ${start} 卷至第 ${end} 卷，共 ${count} 卷，每卷约 ${length} 字。以范围内已有内容为依据扩写完整剧情，衔接前后卷。`,
+            extra: `仅生成第 ${start} 卷至第 ${end} 卷，共 ${count} 卷，每卷约 ${length} 字。以范围内已有内容为依据概括本卷目标、主线走向、重要转折与卷末状态，衔接前后卷。具体章节和场景留到第三步规划。`,
           },
           prompt,
         );
@@ -108,6 +108,9 @@ export function VolumeGenerator({
   return (
     <Dialog title="AI 生成分卷大纲" close={dismiss}>
       <div className="assistant generator">
+        <p className="muted">
+          生成卷级剧情走向，明确目标、主线和卷末承接。逐章事件与场景细节在第三步规划。
+        </p>
         <div className="rangeFields volumeFields">
           <b>生成参数</b>
           <label>

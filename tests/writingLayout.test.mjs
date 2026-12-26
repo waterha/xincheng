@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatWritingText, layoutGuidance } from "../src/writingLayout.ts";
+import {
+  formatWritingText,
+  layoutGuidance,
+  outlineScope,
+} from "../src/writingLayout.ts";
 import {
   compose,
   config,
@@ -18,6 +22,60 @@ test("长段落按句界分段，文字与标点完整保留，不拆开成对�
   assert.equal(result.replace(/\s/g, ""), raw.replace(/\s/g, ""));
   assert.ok(result.includes(dialogue));
   assert.equal(formatWritingText(result), result);
+});
+
+test("单卷与批量分卷都限定为卷级方向，自定义模板也不能把任务变成逐章细纲", () => {
+  const cfg = config({ endpoint: "", model: "writer" });
+  for (const task of ["volume", "volumeBatch"]) {
+    cfg.global.templates[task] = {
+      role: "小说助手",
+      guidance: "按自定义格式创作",
+    };
+    const request = compose(
+      cfg,
+      {
+        task,
+        field: "本卷走向",
+        value: "主角进入副本",
+        count: 1,
+        volumeLength: 1500,
+        volumeRange:
+          task === "volumeBatch"
+            ? { start: 2, end: 2, length: 1000 }
+            : undefined,
+      },
+      "",
+    );
+    const system = request.messages[0].content;
+    assert.match(system, /只写卷级剧情走向/);
+    assert.match(system, /细节留给第三步章节规划/);
+    assert.match(system, /避免空泛的主题口号/);
+    assert.match(system, /Skill 和模板须服从此任务范围/);
+    assert.match(
+      layoutGuidance(task),
+      /本卷定位、主线走向、关键转折、卷末状态与承接/,
+    );
+    if (task === "volumeBatch") {
+      assert.match(system, /JSON 数组/);
+      assert.match(system, /第 2 卷至第 2 卷/);
+    }
+  }
+});
+
+test("第三步负责细化卷级方向，章内场景与行动仍保留明确生成要求", () => {
+  for (const task of ["blueprint", "batch"]) {
+    const request = compose(
+      config({ endpoint: "", model: "writer" }),
+      { task, field: "章节大纲", value: "" },
+      "",
+    );
+    assert.match(
+      request.messages[0].content,
+      /章内事件、场景、人物行动和悬念在本阶段设计/,
+    );
+    assert.doesNotMatch(outlineScope(task), /本任务只写卷级剧情走向/);
+  }
+  assert.equal(outlineScope("draft"), "");
 });
 
 test("短段落、已有标题列表、对话换行与代码块保持原有结构", () => {
