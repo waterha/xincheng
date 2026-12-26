@@ -185,6 +185,98 @@ textarea {
   line-height: 1.85;
   vertical-align: top;
 }
+textarea[hidden] {
+  display: none !important;
+}
+.writingEditor {
+  min-width: 0;
+}
+.editorModes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 8px 0;
+}
+.editorModes button {
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.editorModes svg {
+  width: 14px;
+  height: 14px;
+}
+.editorModes button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--green);
+}
+.formattedText {
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+  color: #394844;
+}
+.formattedText > p {
+  margin: 0 0 1em;
+  white-space: pre-line;
+  line-height: inherit;
+}
+.formattedText > h3 {
+  margin: 1.5em 0 0.7em;
+  font-size: 1.08em;
+  font-weight: 650;
+  color: var(--ink);
+}
+.formattedText > h3:first-child {
+  margin-top: 0;
+}
+.formattedText ul,
+.formattedText ol {
+  padding-left: 1.8em;
+  margin: 0.5em 0 1.2em;
+}
+.formattedText li {
+  padding-left: 0.2em;
+  margin-bottom: 0.65em;
+  white-space: pre-line;
+}
+.formattedText > :last-child {
+  margin-bottom: 0;
+}
+.formattedText pre {
+  padding: 12px;
+  background: #f3f6f4;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.formattedText code {
+  font-family: Consolas, monospace;
+  background: #f0f4f2;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+.editorPreview {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  min-height: 100px;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.bodyEditor .editorPreview {
+  min-height: 52vh;
+  max-height: none;
+  padding: 18px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  font-family: "Songti SC", STSong, SimSun, serif;
+  line-height: 2.05;
+}
+.field .formattedText,
+.personField .formattedText {
+  margin-top: 8px;
+}
 textarea[aria-label="本卷走向"] {
   min-height: clamp(280px, 42vh, 520px);
 }
@@ -1119,6 +1211,17 @@ textarea.body {
 .reader .pre {
   color: var(--ink);
   margin-bottom: 20px;
+}
+.reader .formattedText {
+  color: var(--ink);
+  margin-bottom: 20px;
+}
+.reader .formattedText > p {
+  text-align: left;
+  margin: 0 0 1.1em;
+}
+.reader .formattedText > h3 {
+  text-align: left;
 }
 .reader .row {
   padding-bottom: 10px;

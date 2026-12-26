@@ -49,6 +49,7 @@ import { GenreField } from "./GenreField";
 import { Planning } from "./Planning";
 import { VolumeGenerator } from "./VolumeGenerator";
 import { VolumeAssignment } from "./VolumeAssignment";
+import { WritingEditor, FormattedText } from "./WritingEditor";
 import { assignedVolumes } from "./volumes";
 import { unassignedVolume } from "./model";
 import type { Task } from "./writing";
@@ -232,7 +233,7 @@ export function Studio({
             change={change}
           />
         </div>
-        <textarea
+        <WritingEditor
           aria-label={name}
           value={obj[key]}
           onChange={(e) => change(e.target.value)}
@@ -395,7 +396,7 @@ export function Studio({
   const reference = (name: string, value?: string, expanded = false) => (
     <details open={expanded}>
       <summary>{name}</summary>
-      <div className="pre">{value || "尚未填写"}</div>
+      <FormattedText text={value || "尚未填写"} />
     </details>
   );
   return (
@@ -622,8 +623,9 @@ export function Studio({
                     />
                   </div>
                 </div>
-                <textarea
+                <WritingEditor
                   className="body"
+                  defaultPreview={false}
                   aria-label="章节正文"
                   style={{ fontSize: lib.size }}
                   placeholder="写下这一章的第一句话…"
@@ -664,7 +666,7 @@ export function Studio({
                       }}
                     />
                   </div>
-                  <textarea
+                  <WritingEditor
                     aria-label="章节纪要"
                     rows={3}
                     value={c.memo ?? ""}
@@ -764,9 +766,10 @@ export function Studio({
                     {x.chapters.map((z) => (
                       <section key={z.id}>
                         <h3>{label(indices.get(z)!, "章", z.title)}</h3>
-                        <div className="pre" style={{ fontSize: lib.size }}>
-                          {z.body || "（空章）"}
-                        </div>
+                        <FormattedText
+                          text={z.body || "（空章）"}
+                          style={{ fontSize: lib.size }}
+                        />
                         <div className="row between">
                           <label className="check">
                             <input

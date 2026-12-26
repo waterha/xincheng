@@ -84,6 +84,7 @@ import { Preferences } from "./Preferences";
 import { AskAI, Assist, Assistant, type Request } from "./Assistant";
 import { Studio, titles } from "./Studio";
 import "./style.css";
+import { WritingEditor } from "./WritingEditor";
 const nav = [
   ["我的书架", LibraryBig],
   ["灵感笔记", Lightbulb],
@@ -825,7 +826,7 @@ function App({ lib }: { lib: Library }) {
                   change={(body) => writeGeneratedNote(note, "body", body)}
                 />
               </span>
-              <textarea
+              <WritingEditor
                 aria-label="内容"
                 rows={9}
                 value={note.body}

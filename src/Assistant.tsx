@@ -20,6 +20,7 @@ import {
   type Target,
 } from "./writing";
 import { Dialog } from "./Dialog";
+import { formatWritingText } from "./writingLayout";
 
 export type Request = Target & { available?: () => boolean } & (
     | { change: (s: string) => void }
@@ -169,7 +170,10 @@ export function Assistant({
           resolved.messages,
           AbortSignal.any([signal, AbortSignal.timeout(120000)]),
         );
-        const result = response.trim();
+        const result =
+          "applyProfile" in req || req.short
+            ? response.trim()
+            : formatWritingText(response);
         if (!result) throw Error("模型返回了空内容，原内容已保留。");
         if ("applyProfile" in req) {
           const data = parseCharacter(result);

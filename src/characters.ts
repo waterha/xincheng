@@ -1,3 +1,4 @@
+import { formatWritingText } from "./writingLayout.ts";
 export const identities = [
   "主角",
   "配角",
@@ -159,7 +160,12 @@ export function parseCharacter(raw: string): ProfileData {
       (value.length > 80 || /[\r\n]/.test(value))
     )
       throw Error("“" + field + "”需要 80 字以内的单行文本。");
-    result[key] = key === "role" ? parseIdentity(value) : value;
+    result[key] =
+      key === "role"
+        ? parseIdentity(value)
+        : basicFields.some((field) => field === key)
+          ? value
+          : formatWritingText(value);
   }
   return result;
 }

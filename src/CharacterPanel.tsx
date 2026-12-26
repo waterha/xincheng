@@ -18,6 +18,7 @@ import {
 } from "./characters";
 import type { Book } from "./model";
 import "./characters.css";
+import { WritingEditor } from "./WritingEditor";
 
 export function Characters({
   book,
@@ -120,7 +121,7 @@ export function Characters({
         ) : basic ? (
           <input {...props} maxLength={80} />
         ) : (
-          <textarea {...props} rows={3} />
+          <WritingEditor {...props} rows={3} aria-label={name} />
         )}
       </div>
     );
